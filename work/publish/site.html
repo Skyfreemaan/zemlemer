@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#113e37">
+<title>Землемер · Торги по банкротству</title>
+<style>/*style.css*/</style>
+</head>
+<body>
+<main>
+<nav>
+  <div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#146755" rx="10"/><path d="M6 22 18 28 30 22M6 17 18 23 30 17" stroke="#c1ebae" stroke-width="1.8" fill="none"/><path fill="#fff" d="M6 12 18 6 30 12 18 18Z"/></svg>Землемер</div>
+  <div class="sync"><span id="asof"></span><button id="refresh" aria-label="Проверить обновления" title="Проверить обновления"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 2v6h-6"/></svg></button></div>
+</nav>
+<div id="feedback" aria-live="polite"></div>
+<header>
+  <svg class="map" viewBox="0 0 400 180" aria-hidden="true">
+    <g fill="none" stroke="#78ae94" stroke-width="1.2" transform="rotate(-23 270 87)">
+      <path d="M0 70H450M0 78H450M40 11H379V300M40 144H450M122 11V258M170 -100V70M232 -100V70M296 -100V70M300 78V310M230 78V310M180 144V290M0 207H450M310 -80V70M388 -70V300M310 42H379M338 78V143M0 111H122"/>
+      <path fill="#a5da90" fill-opacity=".29" stroke="#c7eca1" stroke-width="2.5" d="M230 78H300V144H230z"/>
+    </g>
+    <path d="M274 103C245 78 250 57 274 57C298 57 303 78 274 103" fill="#d2f39e"/><circle cx="274" cy="75" r="7" fill="#215948"/>
+  </svg>
+  <div class="kicker">Торги по банкротству &nbsp; / &nbsp; Россия</div>
+  <h1>Земельные участки</h1>
+  <p>ИЖС, СНТ и ЛПХ · до 150 000 ₽ после снижения · до 50 км от города с населением свыше 200 тыс.</p>
+</header>
+<section class="stats" id="stats"></section>
+<div class="info"><span id="summary"></span><a href="#method" id="about">Источники и критерии</a></div>
+<div class="tools">
+  <div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="q" placeholder="Регион, город, кадастровый номер или лот" aria-label="Поиск по всей базе"></div>
+  <select id="kind" aria-label="Назначение"><option value="">Все виды</option><option>ИЖС</option><option>СНТ</option><option>ЛПХ</option></select>
+  <select id="filter" aria-label="Фильтр лотов"><option value="">Все статусы</option><option value="budget">Цена до 150 000 ₽</option><option value="accept">Идёт приём заявок</option><option value="known">Есть счётчик заявок</option><option value="zero">На ЭТП 0 заявок</option><option value="cut">Цена снизилась</option><option value="fresh">Новые лоты</option><option value="review">К рассмотрению</option></select>
+</div>
+<div id="tabs"></div>
+<div class="heading"><h2 id="heading" aria-live="polite"></h2><select id="order" aria-label="Сортировка"><option value="normal">По приоритету</option><option value="price">Сначала дешевле</option><option value="end">Скоро завершатся</option><option value="near">Ближе к городу</option></select></div>
+<div id="list"></div>
+<div id="pages"></div>
+<details id="method" class="box">
+  <summary>Источники и критерии отбора</summary>
+  <p id="coverage"></p>
+  <p>Сбор выполняется в GitHub Actions. Плановый запуск в 08:07 по Тюмени, резервный в 10:07. При задержках на сервере время может сдвинуться. Время над заголовком показывает, когда составлена сводка. Сайт проверяет наличие нового выпуска при открытии и затем каждые 5 минут в активной вкладке.</p>
+  <p>В базе есть лоты, для которых пока неизвестны назначение, точка или цена. Фильтр по бюджету использует цену на момент проверки. Снижение по графику возможно, только если лот останется в продаже. Время этапов и проверок площадок указано по Москве.</p>
+  <p>Приоритет по месту получают участки от 3 до 30 соток с проверенной точкой, доступной по карте дорогой в 60 м, минимум восемью строениями в 250 м и менее 40% древесного покрова в радиусе 50 м. Учитываем статус приёма заявок. Расстояния до центра города рассчитаны по прямой. Дорога на карте не подтверждает право проезда.</p>
+  <p>Для оценки нужны хотя бы три проверенных аналога и отдельная сверка прав, границ и условий торгов. Объявления отражают запрашиваемую цену. Вычитаем 15% на торг и закладываем 20 000 ₽ дополнительных расходов. Проверьте сведения, сроки и задаток по первичным документам.</p>
+  <p><small>Дороги и застройка · <a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · ODbL. Покров · <a href="https://esa-worldcover.org/en/data-access">ESA WorldCover</a> v200, 10 м · CC BY 4.0. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021). Расчёт вокруг точки участка.</small></p>
+</details>
+<footer>Землемер · Ежедневная сводка <span>Избранное сохраняется в этом браузере</span></footer>
+<noscript>Для просмотра лотов включите JavaScript в браузере.</noscript>
+</main>
+<script id="data" type="application/json">/*SNAPSHOT*/</script>
+<script>/*site.js*/</script>
+</body>
+</html>
