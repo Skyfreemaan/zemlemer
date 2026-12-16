@@ -5,6 +5,11 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'publish'))
 from evidence import comparable_sales
 
+def is_land_sale(x):
+    category=x.get('category')
+    if isinstance(category,dict):category=category.get('slug')
+    return x.get('auctionForm')=='direct_sale' and category=='land'
+
 def main():
     cards={}
     total=None
@@ -16,7 +21,7 @@ def main():
         if page!=m['page'] or (total is not None and total!=m['total']):raise ValueError('catalogue changed')
         total=m['total']
         for x in d['items']:
-            if x.get('auctionForm')!='direct_sale' or x.get('category')!='land':raise ValueError('wrong form')
+            if not is_land_sale(x):raise ValueError('wrong form')
             keys='id transactionType cadastralNumber lat lng cadastralAreaSqm areaSqm currentPrice auctionForm status encumbrances'
             card={k:x.get(k) for k in keys.split()}
             card['desc']=(x.get('description') or x.get('title') or '')[:400]

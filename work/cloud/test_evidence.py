@@ -19,6 +19,12 @@ def offers():
     body=[f'https://www.avito.ru/example/zemelnye_uchastki/example_{8800000+i},СНТ,{DAY},{DAY},55.00{i}0,65.0000,600,{price},СНТ Пример,1,1,00:00:0000000:{i}' for i,price in enumerate([290000,300000,310000],1)]
     return parse_csv('\n'.join([head]+body),AT.date())
 class Checks(unittest.TestCase):
+    def test_api_category(self):
+        from direct import is_land_sale
+        self.assertTrue(is_land_sale({'category':{'slug':'land'},'auctionForm':'direct_sale'}))
+        self.assertTrue(is_land_sale({'category':'land','auctionForm':'direct_sale'}))
+        self.assertFalse(is_land_sale({'category':{'slug':'land'},'auctionForm':'public_offer'}))
+        self.assertFalse(is_land_sale({'category':{'slug':'other'},'auctionForm':'direct_sale'}))
     def test_geo(self):
         cad=parcel()['cad']
         feature={'properties':{'options':{'cad_num':cad,'land_area':600,'permitted_use_established_by_document':'садоводство'}},'geometry':{'type':'Polygon','coordinates':[[[65,55],[65.000311,55],[65.000311,55.00027],[65,55.00027],[65,55]]]}}
