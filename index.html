@@ -98,6 +98,7 @@ footer{padding:15px 0 0;flex-wrap:wrap}
 <details id="method" class="box">
   <summary>Источники и критерии отбора</summary>
   <p id="coverage"></p>
+  <p>Ежедневный сбор начинается в 08:00 по Тюмени. Время над заголовком показывает, когда составлена сводка. Сайт проверяет наличие нового выпуска при открытии и затем каждые 5 минут в активной вкладке.</p>
   <p>В базе есть лоты, для которых пока неизвестны назначение, точка или цена. Фильтр по бюджету использует цену на момент проверки. Снижение по графику возможно, только если лот останется в продаже. Время этапов и проверок площадок указано по Москве.</p>
   <p>Приоритет по месту получают участки от 3 до 30 соток с проверенной точкой, доступной по карте дорогой в 60 м, минимум восемью строениями в 250 м и менее 40% древесного покрова в радиусе 50 м. Учитываем статус приёма заявок. Расстояния до центра города рассчитаны по прямой. Дорога на карте не подтверждает право проезда.</p>
   <p>Для оценки нужны хотя бы три проверенных аналога и отдельная сверка прав, границ и условий торгов. Объявления отражают запрашиваемую цену. Вычитаем 15% на торг и закладываем 20 000 ₽ дополнительных расходов. Проверьте сведения, сроки и задаток по первичным документам.</p>
@@ -1165,7 +1166,7 @@ footer{padding:15px 0 0;flex-wrap:wrap}
 {"id":"14676399","cad":"34:02:000000:657","region":"Волгоградская область","state":"Уточнить ВРИ","rank":6,"area":294000.0,"verified":false,"count":0,"warnings":["Местоположение не подтверждено"]}
 ]}</script>
 <script>'use strict';
-const data=JSON.parse(document.getElementById('data').textContent), rev='c1e9da83931da47e1f0d';
+const data=JSON.parse(document.getElementById('data').textContent), rev='3b635a4e3fe23a25d175';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const num=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
@@ -1299,29 +1300,33 @@ function restore(){
     window.scrollTo(0,s.top);message('Загружена новая сводка.');
   }else draw();
 }
-let checking=false;
+let checking=false,manualRequested=false;
 async function sync(manual=false){
+  if(manual)manualRequested=true;
   if(checking)return;
   checking=true;
   try{
     if(location.protocol==='file:'){if(manual)location.reload();return}
-    const res=await fetch('./revision.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(12000)});
+    const res=await fetch('./revision.json?t='+Date.now(),{cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(12000)});
     if(!res.ok)throw Error();
     const meta=await res.json();
-    if(meta.revision===rev||meta.ts<data.ts){message(manual?'У вас последняя опубликованная сводка.':'');return}
+    if(meta.revision===rev||meta.ts<data.ts){message(manualRequested?'У вас последняя опубликованная сводка.':'');return}
     if(!/^[a-f0-9]{20}$/.test(meta.revision))throw Error();
-    if(new URLSearchParams(location.search).get('v')===meta.revision){message('Новый выпуск загружается на сервер. Повторим проверку через 5 минут.');return}
+    const params=new URLSearchParams(location.search);
+    const retry=params.get('v')===meta.revision;
+    if(retry && now()-Number(params.get('t'))<240000 && !manualRequested){message('Новый выпуск загружается на сервер. Повторим проверку через 5 минут.');return}
     const fields=Object.fromEntries(['q','filter','kind','order'].map(k=>[k,$(k).value]));
     const open=[...document.querySelectorAll('.lot[open]')].map(el=>({id:el.dataset.id,calc:el.querySelector('.more').open,buy:el.querySelector('.buy').value,cost:el.querySelector('.cost').value}));
     try{sessionStorage.setItem(historyKey,JSON.stringify({revision:meta.revision,at:now(),fields,mode,page,open,top:window.scrollY}))}catch{}
-    location.replace('./?v='+meta.revision);
+    location.replace('./?v='+meta.revision+(retry?'&t='+now():''));
   }catch{message('Не удалось проверить обновление. Показана сводка за '+data.at+' по Тюмени.')}
-  finally{checking=false}
+  finally{checking=false;manualRequested=false}
 }
 $('refresh').onclick=()=>sync(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setInterval(()=>{if(!document.hidden)sync()},300000);
 overview();restore();
+if(location.protocol==='https:'&&new URLSearchParams(location.search).get('v')!==rev)sync();
 </script>
 </body>
 </html>
