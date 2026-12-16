@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
+import evidence
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -88,6 +89,12 @@ def lot(a):
         asof=match(r'[0-9]{4}-[0-9]{2}-[0-9]{2}',p.get('asof')), verified=p.get('verified') is True, count=len(a.get('comps') or []),
         fit=step(a.get('stageFit')), stages=[s for v in a.get('stage',[]) if (s:=step(v))],
         warnings=list(dict.fromkeys(next((text for key,text in REASONS.items() if reason.startswith(key)),'Требуется дополнительная проверка') for reason in p.get('reasons',[]))))
+    geo=a.get('geo') or {}
+    if geo.get('cad')==cad and geo.get('point') and evidence.iso(geo.get('day')):
+        result['nspd']={'day':geo['day'],'area':number(geo.get('area')),'boundary':geo.get('boundary') is True,
+             'kind':geo.get('kind') if geo.get('kind') in ('СНТ','ИЖС','ЛПХ') else ''}
+    where=evidence.locality(a.get('desc'))
+    if where:result['locality']=where
     for key in ('km','road','trees','buildings'):
         result[key] = number(p.get(key))
     pt=p.get('pt')
@@ -129,14 +136,21 @@ def export(d, expected_day):
     rows=[lot(row) for row in d['active']]
     if len(set(r['id'] for r in rows))!=len(rows):
         raise ValueError('Лоты повторяются')
-    unavailable=[name for name in ('TenderGuru','НСПД','Авито','Графики Probankrot','МЭТС','ЦДТ','карты окружения')
+    unavailable=[name for name in ('TenderGuru','НСПД','Авито','Графики Probankrot','МЭТС','ЦДТ','карты окружения','прямые продажи')
                  if any(f.get('source')==name and f.get('error') for f in d.get('adapters',[]))]
     return dict(at=at.strftime('%d.%m.%Y %H:%M'),ts=int(at.timestamp()),read=int(d['read']),
                 api=int(d['rawApi']),unavailable=unavailable,missing=missing,archive=d.get('archive',[]),rows=rows)
 
 def build(out=OUT):
     day=today()
-    return render(export(json.loads((CACHE/day/'result.data').read_text()),day),out)
+    cache=CACHE/day
+    d=json.loads((cache/'result.data').read_text())
+    data=export(d,day)
+    items=[x for f in cache.glob('land*.api') for x in json.loads(f.read_text())['items']]
+    sales=json.loads((cache/'direct.feed').read_text()) if (cache/'direct.feed').exists() else []
+    offers={a['id']:a.get('offers',[]) for a in d['active']}
+    evidence.enrich(data,items,sales,day,offers)
+    return render(data,out)
 
 def render(data,out=OUT):
     # A prior result is binding only for the same cadastral number AND procedure.
@@ -155,6 +169,8 @@ def render(data,out=OUT):
                 row['rank']=5
                 msg='Проверить ограничения и актуальность процедуры'
                 if msg not in row.setdefault('warnings',[]):row['warnings'].append(msg)
+            if bucket=='rows':
+                row['decision']=evidence.assess(row,dt.datetime.fromtimestamp(data['ts'],TYUMEN))
             visible.append(row)
         data[bucket]=visible
     if not data['rows']:raise ValueError('Нет актуальных записей')

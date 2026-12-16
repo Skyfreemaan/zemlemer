@@ -10,7 +10,6 @@ sources={
  'CDT':('https://torgi.cdtrf.ru/trades/389106','02:31:150601:1566'),
  'METS':('https://m-ets.ru/250836-1','50:38:0040292:188'),
  'NSPD':('https://nspd.gov.ru/api/geoportal/v2/search/geoportal?thematicSearchId=1&query=02%3A31%3A150601%3A1566','features'),
- 'Avito':('https://www.avito.ru/rossiya/zemelnye_uchastki','data-marker="item"'),
  'OpenFreeMap':('https://tiles.openfreemap.org/planet','tiles'),
 }
 def check(name):

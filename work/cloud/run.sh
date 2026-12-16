@@ -1,7 +1,7 @@
 set -eu
 export PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 case "$MODE" in
-  check) timeout 185s python3 work/cloud/check.py; exit;;
+  check) python3 work/cloud/check_evidence.py; exit;;
   auto|scan|publish) ;;
   *) exit 2;;
 esac
@@ -12,6 +12,7 @@ if [ "$task" = scan ]; then
   python3 -m venv "$RUNNER_TEMP/zemlemer"
   . "$RUNNER_TEMP/zemlemer/bin/activate"
   python3 -m pip --disable-pip-version-check install --only-binary=:all: --quiet -r work/cloud/requirements.txt
+  python3 work/cloud/test_evidence.py
   python3 work/cloud/agent.py scan
   echo 'record=yes' >> "$GITHUB_OUTPUT"
 elif [ "$task" = publish ]; then

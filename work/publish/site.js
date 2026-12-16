@@ -23,7 +23,37 @@ const tabs=[
  ['Избранное',a=>saved.has(a.id)]
 ];
 if(archive.length)tabs.push(['Архив',()=>true]);
-const filters={budget:a=>a.price>0&&a.price<=150000,accept:openAtCheck,known:checks,zero:a=>a.bids===0,cut:a=>a.change==='цена снизилась',fresh:a=>a.change==='новый',review:a=>a.state==='К рассмотрению'&&!expired(a)&&!stale()};
+const dayLabel=iso=>iso?iso.split('-').reverse().join('.'):'';
+const assessment=a=>a.decision?.result||'unknown';
+const activeEvidence=a=>a.nspd?.boundary&&a.nspd.day;
+const passed=a=>['screened','review'].includes(assessment(a))&&!expired(a)&&now()-epoch(a.stamp)>=0&&now()-epoch(a.stamp)<=3600000;
+const labels={skip:'Пропустить',unknown:'Недостаточно данных',track:'Наблюдать',screened:'Проверить документы',review:'К рассмотрению'};
+const reasons={risk:'Есть признаки риска',ended:'Приём завершён',border:'Нужен контур НСПД',typeArea:'Сверить площадь и назначение',location:'Проверить окружение и подъезд',prices:'Нужно 3 аналога Авито',variance:'Слишком большой разброс цен',auction:'Обновить статус ЭТП',price:'Проверить подходящий этап',documents:'Сверить права, проезд, ЕФРСБ и задаток'};
+function verdict(a){
+  const code=assessment(a);
+  if(a.archiveAt)return 'Архив';
+  if(expired(a))return 'Срок прошёл';
+  if((code==='review'||code==='screened')&&!passed(a))return 'Обновить проверку';
+  if(code==='track'&&stale())return 'Обновить проверку';
+  return labels[code];
+}
+function evidencePanel(a){
+  const r=a.registry,g=a.nspd,d=a.decision||{},place=r?.locality||a.locality;
+  const blockers=(d.gaps||[]).map(k=>reasons[k]).filter(Boolean);
+  const title='<div class="spread"><b>'+esc(verdict(a))+'</b><small>'+esc(place||a.cad)+'</small></div>';
+  const terms=d.target?'<div class="goal"><div><small>Покупка по графику</small><b>'+money(d.price)+'</b></div><div><small>Продажа для 2×</small><b>'+money(d.target)+'</b></div><div><small>Нужная медиана объявлений</small><b>'+money(d.neededAsk)+'</b></div></div><small>При расходах 20 000 ₽ и скидке покупателю 15%. Эти суммы показывают цель. Рыночную цену подтверждают отдельно.</small>':'';
+  const geometry=g?'<p><b>НСПД · '+esc(dayLabel(g.day))+'</b> · '+(g.boundary?'контур получен':'границы не подтверждены')+(g.area?' · '+num(g.area)+' м²':'')+(g.kind?' · '+esc(g.kind):'')+'</p>':'';
+  const cad=r?'<p>'+link('https://torgiopen.ru/lot/'+r.id,'Кадастровые данные через Торги.Открыто')+' · '+esc(dayLabel(r.day))+(r.status?' · '+esc(r.status):'')+(r.area?' · '+num(r.area)+' м²':'')+(r.value?' · кадастровая стоимость '+money(r.value):'')+'</p>':'<p>Для этого номера нет дополнительных сведений от Торги.Открыто.</p>';
+  const delta=r?.offset?'<p class="caution">Точка агрегатора отличается от точки НСПД на '+num(r.offset)+' км. Для оценки окружения выбрана точка НСПД.</p>':'';
+  const offers=a.avito||[];
+  const comps=offers.length?'<p><b>Авито · '+num(offers.length)+' сопоставимых предложений</b></p><div class="actions">'+offers.map(c=>link(c.url,money(c.price)+' за '+num(c.area/100)+' сот. · '+num(c.km)+' км · '+dayLabel(c.date))).join('')+'</div>':'<p>Нет подтверждённых сопоставимых объявлений Авито.</p>';
+  const ask=a.asking?'<p>Медиана цен предложений в пересчёте на площадь участка — '+money(a.asking.median)+'. При торге 15% — '+money(a.asking.exit)+'. Цены фактических сделок неизвестны.</p>':'';
+  const scenario=passed(a)&&d.scenarios?'<p>Расчётный предел покупки с учётом расходов · '+[1.5,2,3].map((n,i)=>num(n)+'× '+money(d.scenarios[i])).join(' · ')+'</p>'+(d.later?'<p>Этап для цели 2× · '+esc(d.later[0])+' · '+money(d.later[1])+'. Уточните время начала на площадке.</p>':''):'';
+  const elsewhere=a.otherSales?.length?'<p>Другие прямые продажи поблизости. В расчёт по Авито не входят.</p><div class="actions">'+a.otherSales.map(c=>link('https://torgiopen.ru/lot/'+c.id,money(c.price)+' за '+num(c.area/100)+' сот. · '+num(c.km)+' км')).join('')+'</div>':'';
+  return '<section class="verdict">'+title+(blockers.length?'<p>'+esc(blockers.join(' · '))+'</p>':'')+terms+'</section>'+geometry+cad+delta+comps+ask+scenario+elsewhere;
+}
+
+const filters={registry:a=>!!a.registry,geo:a=>!!(a.checked||a.nspd),contour:activeEvidence,priceData:a=>!!a.asking,selected:passed,track:a=>assessment(a)==="track"&&!expired(a),budget:a=>a.price>0&&a.price<=150000,accept:openAtCheck,known:checks,zero:a=>a.bids===0,cut:a=>a.change==='цена снизилась',fresh:a=>a.change==='новый',review:a=>assessment(a)==='review'&&passed(a)};
 const score=(a,key)=>key==='end'?epoch(a.end):a[key]??Infinity;
 const numberOfCards=20;
 let mode=0,page=0;
@@ -38,10 +68,13 @@ function overview(){
   $('summary').textContent=(count(filters.review)?'Перед подачей заявки сверьте условия на ЭТП. ':'Полностью проверенных вариантов пока нет. ')+
     'По '+num(count(checks))+' из '+num(rows.length)+' лотов площадки показали число заявок.';
   $('coverage').textContent='Probankrot · '+(data.read?num(data.read)+' записей':'не проверен')+'. Торги.Открыто · '+(data.api?num(data.api)+' записей':'не проверено')+'. Выборки могут пересекаться. Сверено по номеру в НСПД вручную — '+count(a=>a.checked)+'. '+(data.unavailable?.length?'Автоматическая проверка неполная для следующих источников — '+data.unavailable.join(', ')+'. ':'')+'Счётчик заявок относится ко всему лоту на момент чтения и может запаздывать. Количество допущенных участников по нему определить нельзя.';
+  const audit=[['registry','Кадастровые сведения',count(a=>a.registry)],['geo','Точка НСПД',count(a=>a.checked||a.nspd)],['contour','Границы НСПД',count(activeEvidence)],['priceData','Сравнение с Авито',count(a=>a.asking)],['selected','Прошли расчёт 2×',count(passed)]];
+  $('audit').innerHTML=audit.map(([k,label,n])=>'<button data-check="'+k+'">'+label+' <b>'+num(n)+'</b></button>').join('');
+  $('audit').onclick=e=>{const btn=e.target.closest('[data-check]');if(!btn)return;$('filter').value=btn.dataset.check;$('q').value='';$('kind').value='';mode=page=0;draw();$('heading').scrollIntoView()};
   const coverage=$('sourceStatus');
   if(coverage){
-    const labels=data.unavailable||[];
-    coverage.textContent=labels.length?'Не удалось полностью проверить — '+labels.join(', ')+'.':'';
+    const labels=(data.unavailable||[]).filter(label=>label!=='Авито');
+    coverage.textContent=((data.unavailable||[]).includes('Авито')?'Подтверждённой ленты Авито нет. ':'')+(labels.length?'Не удалось полностью проверить — '+labels.join(', ')+'.':'');
   }
   message();
 }
@@ -58,7 +91,7 @@ function auction(a){
   return '<p><b>'+bids+'</b>'+proof+'</p>'+fit+terms;
 }
 function locationInfo(a){
-  const tiles=[['До автодороги',a.road==null?'Нет данных':'≈ '+num(a.road)+' м'],['Строения в 250 м',a.buildings==null?'—':num(a.buildings)],['Деревья в 50 м · 2021',a.trees==null?'—':num(a.trees)+'%'],['Аналоги',num(a.count)+' из 3']];
+  const tiles=[['До автодороги',a.road==null?'Нет данных':'≈ '+num(a.road)+' м'],['Строения в 250 м',a.buildings==null?'—':num(a.buildings)],['Деревья в 50 м · 2021',a.trees==null?'—':num(a.trees)+'%'],['Аналоги Авито',num(a.avito?.length||0)+' из 3']];
   const m=a.checked?'Точка сверена в НСПД '+a.checked.split('-').reverse().join('.')+'.':a.verified?'Есть координаты по кадастру.':a.point?'Точка из агрегатора, нужна сверка в НСПД.':'Точка участка не подтверждена.';
   return '<div class="metrics">'+tiles.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div><small>'+esc(m)+(a.asof?' Расчёт окружения от '+esc(a.asof.split('-').reverse().join('.'))+'.':'')+' Уточните границы, права и проезд.</small>'+
     (a.warnings?'<p class="caution">'+esc(a.warnings.join(' · '))+'</p>':'');
@@ -81,30 +114,31 @@ function sources(a){
     links+=link('https://yandex.ru/maps/?l=sat&ll='+lon+','+lat+'&z=17&pt='+lon+','+lat,'Спутниковый снимок')+
     link('https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=17/'+lat+'/'+lon,'Дороги и застройка');
   }
-  return '<div class="actions">'+links+link('https://www.avito.ru/rossiya/zemelnye_uchastki?q='+encodeURIComponent([a.region,a.city,a.kind].filter(Boolean).join(' ')),'Поиск на Авито')+'</div>';
+  return '<div class="actions">'+links+link('https://www.avito.ru/rossiya/zemelnye_uchastki?q='+encodeURIComponent([a.region,a.registry?.locality||a.locality||a.city,a.kind].filter(Boolean).join(' ')),'Поиск на Авито')+'</div>';
 }
 function card(a,expanded){
   const end=expired(a),star=saved.has(a.id);
-  const state=a.archiveAt?'Архив · '+a.archiveAt.slice(0,10):end?'Срок прошёл':a.rank===5?'Отсев':a.state==='К рассмотрению'&&stale()?'Проверить':a.state;
+  const previousState=a.archiveAt?'Архив · '+a.archiveAt.slice(0,10):end?'Срок прошёл':a.rank===5?'Отсев':a.state==='К рассмотрению'&&stale()?'Проверить':a.state;
+  const state=a.archiveAt?previousState:verdict(a);
   const location=a.city?' · '+esc(a.city)+(a.km!=null?' в '+num(a.km)+' км':''):'';
   const place=a.archiveAt?'Предыдущая сводка':a.rank<2?'Приоритет по месту':a.rank===2?'Сверить точку':a.rank===5?'Риски по месту или лоту':'Место не проверено';
-  const estimate=a.archiveAt?'':a.market?'<p>По аналогам '+money(a.market)+' · предел покупки при 2× на дату сводки '+money(a.cap)+'</p>':'<p>Для оценки рынка и предела ставки нужно минимум три проверенных аналога.</p>';
   const title=esc(a.region)+' · '+esc(a.kind||'ВРИ не указан');
   return '<details class="lot" data-id="'+a.id+'" '+(expanded?'open':'')+'><summary><div><b class="title">'+title+'</b><small>'+link(cadURL(a.cad),a.cad)+(a.area?' · '+num(a.area/100)+' сот.':'')+'</small><small>'+place+location+'</small></div>'+
     '<div><b>'+money(a.price)+'</b><small>Цена по источнику</small></div><div><b>'+money(a.floor)+'</b><small>Минимум по графику</small></div>'+
     '<div class="status"><span class="tag '+(end||a.rank===5||a.state==='Риск'?'bad':a.rank<2?'good':'')+'">'+esc(state)+'</span><small>'+(a.end?'До '+esc(a.end)+' МСК':'Срок уточняется')+'</small></div><span class="arrow"></span></summary>'+
     '<div class="body"><div class="spread"><p>Участок '+link(cadURL(a.cad),a.cad)+(a.area?' · '+num(a.area)+' м²':'')+(a.change?' <span class="change">'+esc(a.change)+'</span>':'')+'</p><button class="fav" aria-label="В избранное" aria-pressed="'+star+'">'+(star?'★':'☆')+'</button></div>'+
-    (a.archiveAt?'':locationInfo(a))+auction(a)+estimate+sources(a)+(a.archiveAt?'':calculator(a))+'</div></details>';
+    (a.archiveAt?'':evidencePanel(a)+locationInfo(a))+auction(a)+sources(a)+(a.archiveAt?'':calculator(a))+'</div></details>';
 }
 function draw(){
   tabButtons();
   const q=$('q').value.trim().toLowerCase(),kind=$('kind').value, filter=filters[$('filter').value], order=$('order').value;
   if(!tabs[mode])mode=0;
   $('q').placeholder=mode===6?'Поиск в архиве':window.innerWidth<=680?'Город, регион или номер участка':'Регион, город, кадастровый номер или лот';
-  const items=(mode===6?archive:rows).filter(a=>tabs[mode][1](a)&&(!filter||filter(a))&&(!kind||a.kind===kind)&&(!q||[a.cad,a.region,a.id,a.city,a.kind].join(' ').toLowerCase().includes(q)));
+  const items=(mode===6?archive:rows).filter(a=>tabs[mode][1](a)&&(!filter||filter(a))&&(!kind||a.kind===kind)&&(!q||[a.cad,a.region,a.id,a.city,a.kind,a.registry?.locality,a.locality].join(' ').toLowerCase().includes(q)));
   if(order!=='normal')items.sort((a,b)=>score(a,order)-score(b,order));
   const pages=Math.ceil(items.length/numberOfCards);
   page=Math.min(page,Math.max(0,pages-1));
+  for(const btn of $('audit').querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.check===$('filter').value));
   $('heading').textContent=(mode===6?'Архив · ':'Участки · ')+num(items.length);
   $('list').innerHTML=items.slice(page*numberOfCards,(page+1)*numberOfCards).map(a=>card(a,items.length===1||mode===1)).join('')||'<div class="empty">Лотов по этим условиям нет. <button data-reset>Сбросить фильтры</button></div>';
   $('list').querySelectorAll('.more').forEach(compute);

@@ -57,6 +57,10 @@ def validate():
     if meta['ts']<read(repo/'revision.json')['ts']:raise ValueError('Данные устарели')
     note('Сводка за '+meta['at']+' по Тюмени. Лотов — '+str(meta['lots'])+'. Версия '+meta['revision']+'.')
     note('Probankrot — '+str(data['read'])+' записей. Торги.Открыто — '+str(data['api'])+'.')
+    rows=data['rows']
+    note('Кадастровые сведения — '+str(sum('registry' in a for a in rows))+
+         '. Контуры НСПД — '+str(sum(bool(a.get('nspd',{}).get('boundary')) for a in rows))+
+         '. Цены Авито для расчёта — '+str(sum('asking' in a for a in rows))+'.')
     if data.get('unavailable'):note('Ограничения автоматической проверки — '+', '.join(data['unavailable'])+'.')
     if data.get('missing'):note('Недоступные площадки — '+', '.join(data['missing'])+'.')
 def task(label,file,limit,*args):
@@ -111,13 +115,16 @@ def scan():
         age=(dt.date.fromisoformat(day)-dt.date.fromisoformat(row['at'])).days
         if 0<=age<7:(folder/(cad.replace(':','_')+'.json')).write_text(json.dumps(row))
     jobs=pool([('МЭТС','mets.py',240),('ЦДТ','cdt.py',300),('НСПД','verify.py',1650,'nspd'),
-               ('Авито','verify.py',500,'avito'),('Этапы','verify.py',1300,'plan'),('Местность','landscape.py',850)])
+               ('Авито','verify.py',500,'avito'),('Этапы','verify.py',1300,'plan'),('Прямые продажи','direct.py',210)])
+    jobs['Местность']=task('Местность','landscape.py',650)
     for name,part in [('НСПД','nspd'),('Авито','avito'),('Этапы','plan')]:
         path=cache/part
         path.mkdir(exist_ok=True)
         if not jobs[name]:(path/'error.info').write_text('{"why":"timeout"}')
     if not task('Отбор','report.py',145):raise ValueError('Не сформирован отчёт')
     d=read(cache/'result.data')
+    if not jobs['Прямые продажи'] or not (cache/'direct.feed').is_file():
+        d['adapters'].append({'source':'прямые продажи','error':'нет полной выгрузки'})
     for label,local in [('ЦДТ','cdt'),('МЭТС','mets')]:
         if not jobs[label] or (cache/local/'error.info').exists() or not list((cache/local).glob('*.out')):
             d['adapters'].append({'source':label,'error':'неполная проверка'})

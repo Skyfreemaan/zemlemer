@@ -4,6 +4,7 @@ from collections import Counter
 observations=json.loads((here/'nspd_checks.json').read_text())
 def context(a):
  cad=a['cad'];n=observations.get(cad,{});g=a.get('geo') or {};approx=a.get('approx',{})
+ if g.get('point'):n={}
  official=(g if g.get('point') else n)
  point=official.get('point') or approx.get('point')
  flags=[];gaps=[];detail=[]

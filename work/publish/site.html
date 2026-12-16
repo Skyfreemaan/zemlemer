@@ -30,11 +30,12 @@
 </header>
 <section class="stats" id="stats"></section>
 <div class="info"><span id="summary"></span><a href="#method" id="about">Источники и критерии</a></div>
+<div id="audit" aria-label="Степень проверки участков"></div>
 <div id="sourceStatus"></div>
 <div class="tools">
   <div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="q" placeholder="Регион, город, кадастровый номер или лот" aria-label="Поиск по всей базе"></div>
   <select id="kind" aria-label="Назначение"><option value="">Все виды</option><option>ИЖС</option><option>СНТ</option><option>ЛПХ</option></select>
-  <select id="filter" aria-label="Фильтр лотов"><option value="">Все статусы</option><option value="budget">Цена до 150 000 ₽</option><option value="accept">Идёт приём заявок</option><option value="known">Есть счётчик заявок</option><option value="zero">На ЭТП 0 заявок</option><option value="cut">Цена снизилась</option><option value="fresh">Новые лоты</option><option value="review">К рассмотрению</option></select>
+  <select id="filter" aria-label="Фильтр лотов"><option value="">Все статусы</option><option value="registry">Кадастровые сведения</option><option value="geo">Точка НСПД</option><option value="contour">Границы НСПД</option><option value="priceData">Есть сравнение с Авито</option><option value="selected">Прошли расчёт 2×</option><option value="track">Наблюдать</option><option value="budget">Цена до 150 000 ₽</option><option value="accept">Идёт приём заявок</option><option value="known">Есть счётчик заявок</option><option value="zero">На ЭТП 0 заявок</option><option value="cut">Цена снизилась</option><option value="fresh">Новые лоты</option><option value="review">К рассмотрению</option></select>
 </div>
 <div id="tabs"></div>
 <div class="heading"><h2 id="heading" aria-live="polite"></h2><select id="order" aria-label="Сортировка"><option value="normal">По приоритету</option><option value="price">Сначала дешевле</option><option value="end">Скоро завершатся</option><option value="near">Ближе к городу</option></select></div>
@@ -43,6 +44,9 @@
 <details id="method" class="box">
   <summary>Источники и критерии отбора</summary>
   <p id="coverage"></p>
+  <p>Кадастровые сведения из Торги.Открыто сопоставляются по полному номеру. Отдельно показаны проверенные точки НСПД и полученные контуры. Площадь и статус учёта сами по себе не подтверждают границы и право проезда. Расхождение площади свыше 2% помечается как риск.</p>
+  <p>Для сравнения по Авито нужны минимум три отдельных предложения без строений такого же назначения, в том же населённом пункте или товариществе, в пределах 3 км, с площадью в пределах ±35% и датой до 90 дней. При разбросе цен за метр более чем вдвое оценка не выводится. Другие прямые продажи показаны отдельно. Кадастровую стоимость в расчёт цены перепродажи не включаем.</p>
+  <p>В «Прошли расчёт 2×» попадают лоты с проверенным контуром и окружением, подходящим этапом и свежей проверкой приёма заявок. Права, ограничения, законный подъезд, условия ЭТП и ЕФРСБ, сроки и задаток требуют отдельного подтверждения до покупки.</p>
   <p>Сбор выполняется в GitHub Actions. Плановый запуск в 08:07 по Тюмени, резервный в 10:07. При задержках на сервере время может сдвинуться. Время над заголовком показывает, когда составлена сводка. Сайт проверяет наличие нового выпуска при открытии и затем каждые 5 минут в активной вкладке.</p>
   <p>В базе есть лоты, для которых пока неизвестны назначение, точка или цена. Фильтр по бюджету использует цену на момент проверки. Снижение по графику возможно, только если лот останется в продаже. Время этапов и проверок площадок указано по Москве.</p>
   <p>Приоритет по месту получают участки от 3 до 30 соток с проверенной точкой, доступной по карте дорогой в 60 м, минимум восемью строениями в 250 м и менее 40% древесного покрова в радиусе 50 м. Учитываем статус приёма заявок. Расстояния до центра города рассчитаны по прямой. Дорога на карте не подтверждает право проезда.</p>

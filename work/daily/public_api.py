@@ -27,7 +27,7 @@ def download():
    items=[]
    for a in data['items']:
     if a['channel']!='bankruptcy' or a['auctionForm']!='public_offer':continue
-    b={k:a.get(k) for k in 'id region title description cadastralNumber lat lng cadastralAreaSqm areaSqm priceSchedule status currentPrice minPrice deposit depositPct biddingEnd biddingStart primarySourceUrl encumbrances address'.split()}
+    b={k:a.get(k) for k in 'id region title description cadastralNumber lat lng cadastralAreaSqm cadastralValue cadastralStatus areaSqm priceSchedule status currentPrice minPrice deposit depositPct biddingEnd biddingStart primarySourceUrl encumbrances address'.split()}
     b['description']=re.split('Ознакомлен|Порядок ознакомления|По вопросам|ознакомиться|[Тт]елефон',b['description'] or '')[0][:650]
     b['refs']={x['source']:x.get('sourceUrl') for x in a['sources']}
     items.append(b)
@@ -50,7 +50,7 @@ def merge(info):
    desc=x['description'] or x['title'];v=kind(desc)
    area=x.get('cadastralAreaSqm') or x.get('areaSqm')
    if not v or not area or x['status'] not in ['accepting_bids','announced','in_progress']:continue
-   if re.search(r'залог|ипотек|долевая|долевой|доли|доля|\d+/\d+ дол|аренд|жилой дом|жилым дом|садовый дом|помещени[ея]|здани[ея]|запрещен|запрет|квартир|совместн|гараж|размер доли: 0',desc,re.I) or x['encumbrances']:continue
+   if re.search(r'залог|ипотек|долевая|долевой|доли|доля|\d+/\d+ дол|аренд|жилой дом|жилым дом|садовый дом|помещени[ея]|здани[ея]|запрещен|запрет|квартир|совместн|гараж|размер доли: 0',desc,re.I) or x['encumbrances'] not in (None,'','Без обременения'):continue
    if len(set(re.findall(r'\d{2}:\d{2}:\d{5,8}:\d+',desc)))>1:continue
    sch=sorted((ts(z.get('startsAt')),ts(z.get('endsAt')),z['price']) for z in x['priceSchedule'] or [] if z.get('startsAt') and z.get('endsAt') and (z.get('price') or 0)>0)
    live=[z for z in sch if z[1]>today]
