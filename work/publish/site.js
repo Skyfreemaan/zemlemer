@@ -38,6 +38,11 @@ function overview(){
   $('summary').textContent=(count(filters.review)?'Перед подачей заявки сверьте условия на ЭТП. ':'Полностью проверенных вариантов пока нет. ')+
     'По '+num(count(checks))+' из '+num(rows.length)+' лотов площадки показали число заявок.';
   $('coverage').textContent='Probankrot · '+(data.read?num(data.read)+' записей':'не проверен')+'. Торги.Открыто · '+(data.api?num(data.api)+' записей':'не проверено')+'. Выборки могут пересекаться. Сверено по номеру в НСПД вручную — '+count(a=>a.checked)+'. '+(data.unavailable?.length?'Автоматическая проверка неполная для следующих источников — '+data.unavailable.join(', ')+'. ':'')+'Счётчик заявок относится ко всему лоту на момент чтения и может запаздывать. Количество допущенных участников по нему определить нельзя.';
+  const coverage=$('sourceStatus');
+  if(coverage){
+    const labels=data.unavailable||[];
+    coverage.textContent=labels.length?'Не удалось полностью проверить — '+labels.join(', ')+'.':'';
+  }
   message();
 }
 function tabButtons(){
@@ -83,23 +88,24 @@ function card(a,expanded){
   const state=a.archiveAt?'Архив · '+a.archiveAt.slice(0,10):end?'Срок прошёл':a.rank===5?'Отсев':a.state==='К рассмотрению'&&stale()?'Проверить':a.state;
   const location=a.city?' · '+esc(a.city)+(a.km!=null?' в '+num(a.km)+' км':''):'';
   const place=a.archiveAt?'Предыдущая сводка':a.rank<2?'Приоритет по месту':a.rank===2?'Сверить точку':a.rank===5?'Риски по месту или лоту':'Место не проверено';
-  const estimate=a.market?'<p>По аналогам '+money(a.market)+' · предел покупки при 2× на дату сводки '+money(a.cap)+'</p>':'<p>Для оценки рынка и предела ставки нужно минимум три проверенных аналога.</p>';
+  const estimate=a.archiveAt?'':a.market?'<p>По аналогам '+money(a.market)+' · предел покупки при 2× на дату сводки '+money(a.cap)+'</p>':'<p>Для оценки рынка и предела ставки нужно минимум три проверенных аналога.</p>';
   const title=esc(a.region)+' · '+esc(a.kind||'ВРИ не указан');
   return '<details class="lot" data-id="'+a.id+'" '+(expanded?'open':'')+'><summary><div><b class="title">'+title+'</b><small>'+link(cadURL(a.cad),a.cad)+(a.area?' · '+num(a.area/100)+' сот.':'')+'</small><small>'+place+location+'</small></div>'+
     '<div><b>'+money(a.price)+'</b><small>Цена по источнику</small></div><div><b>'+money(a.floor)+'</b><small>Минимум по графику</small></div>'+
     '<div class="status"><span class="tag '+(end||a.rank===5||a.state==='Риск'?'bad':a.rank<2?'good':'')+'">'+esc(state)+'</span><small>'+(a.end?'До '+esc(a.end)+' МСК':'Срок уточняется')+'</small></div><span class="arrow"></span></summary>'+
     '<div class="body"><div class="spread"><p>Участок '+link(cadURL(a.cad),a.cad)+(a.area?' · '+num(a.area)+' м²':'')+(a.change?' <span class="change">'+esc(a.change)+'</span>':'')+'</p><button class="fav" aria-label="В избранное" aria-pressed="'+star+'">'+(star?'★':'☆')+'</button></div>'+
-    locationInfo(a)+auction(a)+estimate+sources(a)+calculator(a)+'</div></details>';
+    (a.archiveAt?'':locationInfo(a))+auction(a)+estimate+sources(a)+(a.archiveAt?'':calculator(a))+'</div></details>';
 }
 function draw(){
   tabButtons();
   const q=$('q').value.trim().toLowerCase(),kind=$('kind').value, filter=filters[$('filter').value], order=$('order').value;
   if(!tabs[mode])mode=0;
+  $('q').placeholder=mode===6?'Поиск в архиве':window.innerWidth<=680?'Город, регион или номер участка':'Регион, город, кадастровый номер или лот';
   const items=(mode===6?archive:rows).filter(a=>tabs[mode][1](a)&&(!filter||filter(a))&&(!kind||a.kind===kind)&&(!q||[a.cad,a.region,a.id,a.city,a.kind].join(' ').toLowerCase().includes(q)));
   if(order!=='normal')items.sort((a,b)=>score(a,order)-score(b,order));
   const pages=Math.ceil(items.length/numberOfCards);
   page=Math.min(page,Math.max(0,pages-1));
-  $('heading').textContent='Участки · '+num(items.length);
+  $('heading').textContent=(mode===6?'Архив · ':'Участки · ')+num(items.length);
   $('list').innerHTML=items.slice(page*numberOfCards,(page+1)*numberOfCards).map(a=>card(a,items.length===1||mode===1)).join('')||'<div class="empty">Лотов по этим условиям нет. <button data-reset>Сбросить фильтры</button></div>';
   $('list').querySelectorAll('.more').forEach(compute);
   $('pages').innerHTML=pages>1?'<button data-delta="-1" '+(page===0?'disabled':'')+'>Назад</button><span>'+(page+1)+' из '+pages+'</span><button data-delta="1" '+(page===pages-1?'disabled':'')+'>Далее</button>':'';
@@ -132,7 +138,7 @@ function restore(){
       const prev=s.open.find(item=>item.id===el.dataset.id);
       if(!prev)continue;
       el.open=true;
-      if(prev.calc){const calc=el.querySelector('.more');calc.open=true;calc.querySelector('.buy').value=prev.buy;calc.querySelector('.cost').value=prev.cost;compute(calc)}
+      if(prev.calc&&el.querySelector('.more')){const calc=el.querySelector('.more');calc.open=true;calc.querySelector('.buy').value=prev.buy;calc.querySelector('.cost').value=prev.cost;compute(calc)}
     }
     window.scrollTo(0,s.top);message('Загружена новая сводка.');
   }else draw();
@@ -153,7 +159,7 @@ async function sync(manual=false){
     const retry=params.get('v')===meta.revision;
     if(retry && now()-Number(params.get('t'))<240000 && !manualRequested){message('Новый выпуск загружается на сервер. Повторим проверку через 5 минут.');return}
     const fields=Object.fromEntries(['q','filter','kind','order'].map(k=>[k,$(k).value]));
-    const open=[...document.querySelectorAll('.lot[open]')].map(el=>({id:el.dataset.id,calc:el.querySelector('.more').open,buy:el.querySelector('.buy').value,cost:el.querySelector('.cost').value}));
+    const open=[...document.querySelectorAll('.lot[open]')].map(el=>({id:el.dataset.id,calc:!!el.querySelector('.more')?.open,buy:el.querySelector('.buy')?.value,cost:el.querySelector('.cost')?.value}));
     try{sessionStorage.setItem(historyKey,JSON.stringify({revision:meta.revision,at:now(),fields,mode,page,open,top:window.scrollY}))}catch{}
     location.replace('./?v='+meta.revision+(retry?'&t='+now():''));
   }catch{message('Не удалось проверить обновление. Показана сводка за '+data.at+' по Тюмени.')}

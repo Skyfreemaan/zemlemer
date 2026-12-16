@@ -124,6 +124,10 @@ def scan():
     if not jobs['Местность'] or any('osmError' in read(f) or 'esaError' in read(f) for f in folder.glob('*.json')):
         d['adapters'].append({'source':'карты окружения','error':'неполная проверка'})
     old={x['id']:x for x in previous['rows']}
+    for row in d['active']:
+        if row.get('vri') and not row.get('place',{}).get('asof') and row.get('place',{}).get('km',999)<=50:
+            d['adapters'].append({'source':'карты окружения','error':'неполная проверка'})
+            break
     if prevday==day:
         for a in d['active']:
             orig=old.get(a['id'])

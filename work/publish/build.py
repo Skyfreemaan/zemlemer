@@ -136,7 +136,28 @@ def export(d, expected_day):
 
 def build(out=OUT):
     day=today()
-    data=export(json.loads((CACHE/day/'result.data').read_text()),day)
+    return render(export(json.loads((CACHE/day/'result.data').read_text()),day),out)
+
+def render(data,out=OUT):
+    # A prior result is binding only for the same cadastral number AND procedure.
+    known=json.loads((HERE.parent/'cloud/verified.json').read_text())
+    for bucket in ['rows','archive']:
+        visible=[]
+        for row in data.get(bucket,[]):
+            if known['closed'].get(row.get('etp',''))==row['cad'] and row.get('status')!='приём заявок':
+                continue
+            if bucket=='rows' and not row.get('etp') and row['cad'] in known['closed'].values():
+                row.update(state='Риск',rank=5)
+                warning='По этому участку уже завершались торги. Сверьте номер новой процедуры на ЭТП.'
+                if warning not in row.setdefault('warnings',[]):row['warnings'].append(warning)
+            if bucket=='rows' and known['review'].get(row['id'])==row['cad'] and row['state']!='К рассмотрению':
+                row['state']='Риск'
+                row['rank']=5
+                msg='Проверить ограничения и актуальность процедуры'
+                if msg not in row.setdefault('warnings',[]):row['warnings'].append(msg)
+            visible.append(row)
+        data[bucket]=visible
+    if not data['rows']:raise ValueError('Нет актуальных записей')
     def dumps(value):
         return json.dumps(value,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
     rows=data.pop('rows')
