@@ -93,7 +93,7 @@ def verify():
    try:
     if key=='nspd':url='https://nspd.gov.ru/api/geoportal/v2/search/geoportal?thematicSearchId=1&query='+quote(a['cad'])
     if key=='plan':url=a['url']
-    res=s.get(url,timeout=(9,22));res.raise_for_status()
+    res=s.get(url,timeout=(8,22));res.raise_for_status()
     if key=='nspd':result=parseCad(res.json(),a['cad'])
     elif key=='plan':result=plan(res.content.decode())
     else:

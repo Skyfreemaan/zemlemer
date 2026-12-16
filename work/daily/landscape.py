@@ -125,7 +125,7 @@ def run():
  a=locate_by_cad(merge(lots())['active'])
  points={x['cad']:x['approx']['point'] for x in a if x.get('approx') and x['approx']['km']<=50}
  verified=json.loads((home/'nspd_checks.json').read_text())
- points.update({k:v['point'] for k,v in verified.items() if v.get('point')})
+ points.update({k:v['point'] for k,v in verified.items() if v.get('point') and k in {row['cad'] for row in a}})
  folder=home/'landscape';folder.mkdir(exist_ok=True)
  def worker(row):
   cad,pt=row

@@ -85,10 +85,22 @@ def scan():
     statuses=pool([('Probankrot','crawl.py',3650),('Торги.Открыто','public_api.py',700),('TenderGuru','sources.py',160)])
     from public_api import merge,lots
     info=merge(lots())
+    missing=[]
     for name,k,t in [('Probankrot','read','total'),('Торги.Открыто','rawApi','apiTotal')]:
         note(f"{name} · {info[k]} / {info[t]}")
         if not statuses[name] or info[k]!=info[t] or not info[t] or (k=='read' and (cache/'error.info').exists()):
-            raise ValueError('Неполная выборка '+name+'. Предыдущая публикация сохранена.')
+            missing.append(name)
+            fail=cache/'error.info'
+            if k=='read' and fail.is_file():
+                error=read(fail)
+                note('Probankrot · страница '+str(error.get('page'))+' · '+str(error.get('error'))[:55])
+            # Never include partial pages from a failed catalogue in the public results.
+            bad=cache/'incomplete'
+            bad.mkdir(exist_ok=True)
+            files=cache.glob('[0-9]*.json') if k=='read' else cache.glob('land*.api')
+            for f in files:f.rename(bad/f.name)
+    if len(missing)==2:
+        raise ValueError('Оба каталога недоступны. На сайте сохранена предыдущая версия.')
     (cache/'open.feed').write_text(json.dumps({'source':'Торги.Открыто','complete':True,'records':[]}))
     if not statuses['TenderGuru'] or not (cache/'guru.feed').exists():
         (cache/'guru.feed').write_text(json.dumps({'source':'TenderGuru','error':'нет ответа'}))
@@ -120,7 +132,23 @@ def scan():
                 if before==a.get('current'):a['changed']=orig.get('change','')
                 elif before and a.get('current'):a['changed']='цена снизилась' if before>a['current'] else 'цена выросла'
             else:a['changed']='новый'
-    if len(d['active'])<len(old)*0.45:raise ValueError('Резкое сокращение выдачи. Требуется проверка.')
+    if missing:
+        d['missing']=missing
+        fresh={a['cad'] for a in d['active']}
+        archived={}
+        for a in previous.get('archive',[])+previous['rows']:
+            source='Probankrot' if a['id'].isdigit() else 'Торги.Открыто'
+            if source not in missing or a['cad'] in fresh:continue
+            archived[a['id']]={k:a[k] for k in ('id','region','cad','kind','city','area','floor','price','end','km','point','fed','etp','platform') if k in a}
+            archived[a['id']].update(archiveAt=a.get('archiveAt',meta['at']),rank=6,state='Проверить',count=0)
+        d['archive']=list(archived.values())
+        note('Карточки из прошлого выпуска в архиве — '+str(len(archived))+'.')
+    if not d['active'] or (not missing and len(d['active'])<len(old)*0.45):
+        raise ValueError('Резкое сокращение выдачи. Требуется проверка.')
+    # A different catalogue may assign a different ID to the same plot.
+    seen={a['cad'] for a in previous.get('archive',[])+previous['rows']}
+    for a in d['active']:
+        if a['changed']=='новый' and a['cad'] in seen and a['id'] not in old:a['changed']=''
     (cache/'result.data').write_text(json.dumps(d,ensure_ascii=False))
     build.build()
     validate()

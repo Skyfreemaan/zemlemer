@@ -119,7 +119,12 @@ def export(d, expected_day):
     at=dt.datetime.strptime(d['at'],'%d.%m.%Y %H:%M').replace(tzinfo=TYUMEN)
     if d['day']!=expected_day or at.date().isoformat()!=expected_day:
         raise ValueError('Сводка не за день запуска')
-    if not (d['read']==d['total']>0 and d['rawApi']==d['apiTotal']>0 and not d.get('error') and d['active']):
+    missing=d.get('missing',[])
+    main_ok=d['read']==d['total']>0 and not d.get('error')
+    api_ok=d['rawApi']==d['apiTotal']>0
+    if not (d['active'] and (main_ok or api_ok) and
+            (main_ok or ('Probankrot' in missing and d['read']==d['total']==0)) and
+            (api_ok or ('Торги.Открыто' in missing and d['rawApi']==d['apiTotal']==0))):
         raise ValueError('Неполный обход Probankrot или Торги.Открыто. Обновление отменено.')
     rows=[lot(row) for row in d['active']]
     if len(set(r['id'] for r in rows))!=len(rows):
@@ -127,7 +132,7 @@ def export(d, expected_day):
     unavailable=[name for name in ('TenderGuru','НСПД','Авито','Графики Probankrot','МЭТС','ЦДТ','карты окружения')
                  if any(f.get('source')==name and f.get('error') for f in d.get('adapters',[]))]
     return dict(at=at.strftime('%d.%m.%Y %H:%M'),ts=int(at.timestamp()),read=int(d['read']),
-                api=int(d['rawApi']),unavailable=unavailable,rows=rows)
+                api=int(d['rawApi']),unavailable=unavailable,missing=missing,archive=d.get('archive',[]),rows=rows)
 
 def build(out=OUT):
     day=today()

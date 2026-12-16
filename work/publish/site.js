@@ -10,7 +10,7 @@ const epoch=s=>s?Date.parse(s.slice(0,10).split('.').reverse().join('-')+'T'+(s.
 const now=()=>Date.now();
 const expired=a=>epoch(a.end)<=now();
 const checks=a=>a.bids!=null, openAtCheck=a=>a.status==='приём заявок'&&!expired(a);
-const rows=data.rows, count=fn=>rows.filter(fn).length;
+const rows=data.rows, archive=data.archive||[], count=fn=>rows.filter(fn).length;
 const stale=()=>now()-data.ts*1000>30*3600*1000;
 let saved=new Set(), storageOK=true;
 try{saved=new Set(JSON.parse(localStorage.getItem('zemlemer-lots')||'[]'))}catch{storageOK=false}
@@ -22,26 +22,29 @@ const tabs=[
  ['Отсев',a=>a.rank===5],
  ['Избранное',a=>saved.has(a.id)]
 ];
+if(archive.length)tabs.push(['Архив',()=>true]);
 const filters={budget:a=>a.price>0&&a.price<=150000,accept:openAtCheck,known:checks,zero:a=>a.bids===0,cut:a=>a.change==='цена снизилась',fresh:a=>a.change==='новый',review:a=>a.state==='К рассмотрению'&&!expired(a)&&!stale()};
 const score=(a,key)=>key==='end'?epoch(a.end):a[key]??Infinity;
 const numberOfCards=20;
 let mode=0,page=0;
 function message(s=''){
-  $('feedback').textContent=(stale()?'Данные старше 30 часов. Сверьте цену и статус на площадке. ':'')+s;
+  const part=data.missing?.length?'Неполный охват. Нет полной выгрузки '+data.missing.join(', ')+'. В отборе только свежие данные.'+(archive.length?' Прошлые карточки вынесены в «Архив». ':' '):'';
+  $('feedback').textContent=part+(stale()?'Данные старше 30 часов. Сверьте цену и статус на площадке. ':'')+s;
 }
 function overview(){
   if(window.innerWidth<=680)$('q').placeholder='Город, регион или номер участка';
   $('asof').textContent='Сводка за '+data.at+' · Тюмень';
-  $('stats').innerHTML=[['Лотов в базе',rows.length],['Цена снизилась',count(filters.cut)],['Приоритет по месту',count(tabs[1][1])],['К рассмотрению',count(filters.review)]].map(([label,n])=>'<div><b>'+num(n)+'</b><span>'+label+'</span></div>').join('');
+  $('stats').innerHTML=[['Лотов в свежей сводке',rows.length],['Цена снизилась',count(filters.cut)],['Приоритет по месту',count(tabs[1][1])],['К рассмотрению',count(filters.review)]].map(([label,n])=>'<div><b>'+num(n)+'</b><span>'+label+'</span></div>').join('');
   $('summary').textContent=(count(filters.review)?'Перед подачей заявки сверьте условия на ЭТП. ':'Полностью проверенных вариантов пока нет. ')+
     'По '+num(count(checks))+' из '+num(rows.length)+' лотов площадки показали число заявок.';
-  $('coverage').textContent='Обработано '+num(data.read)+' записей Probankrot и '+num(data.api)+' записей Торги.Открыто. Выборки пересекаются. Сверено по номеру в НСПД вручную — '+count(a=>a.checked)+'. '+(data.unavailable?.length?'Автоматическая проверка неполная для следующих источников — '+data.unavailable.join(', ')+'. ':'')+'Счётчик заявок относится ко всему лоту на момент чтения и может запаздывать. Количество допущенных участников по нему определить нельзя.';
+  $('coverage').textContent='Probankrot · '+(data.read?num(data.read)+' записей':'не проверен')+'. Торги.Открыто · '+(data.api?num(data.api)+' записей':'не проверено')+'. Выборки могут пересекаться. Сверено по номеру в НСПД вручную — '+count(a=>a.checked)+'. '+(data.unavailable?.length?'Автоматическая проверка неполная для следующих источников — '+data.unavailable.join(', ')+'. ':'')+'Счётчик заявок относится ко всему лоту на момент чтения и может запаздывать. Количество допущенных участников по нему определить нельзя.';
   message();
 }
 function tabButtons(){
-  $('tabs').innerHTML=tabs.map(([label,fn],i)=>'<button data-tab="'+i+'" aria-pressed="'+(mode===i)+'">'+label+' · '+num(count(fn))+'</button>').join('');
+  $('tabs').innerHTML=tabs.map(([label,fn],i)=>'<button data-tab="'+i+'" aria-pressed="'+(mode===i)+'">'+label+' · '+num(i===6?archive.length:count(fn))+'</button>').join('');
 }
 function auction(a){
+  if(a.archiveAt)return '<p class="caution">Архив за '+esc(a.archiveAt)+' по Тюмени. Статус и цены требуют проверки на площадке.</p>';
   const bids=checks(a)?'Заявок по лоту · '+num(a.bids):'Число заявок неизвестно';
   const proof=a.stamp?' · '+link(a.etp,a.platform)+' · '+esc(a.stamp)+' МСК · '+esc(a.status):'';
   const t=a.terms;
@@ -77,9 +80,9 @@ function sources(a){
 }
 function card(a,expanded){
   const end=expired(a),star=saved.has(a.id);
-  const state=end?'Срок прошёл':a.rank===5?'Отсев':a.state==='К рассмотрению'&&stale()?'Проверить':a.state;
+  const state=a.archiveAt?'Архив · '+a.archiveAt.slice(0,10):end?'Срок прошёл':a.rank===5?'Отсев':a.state==='К рассмотрению'&&stale()?'Проверить':a.state;
   const location=a.city?' · '+esc(a.city)+(a.km!=null?' в '+num(a.km)+' км':''):'';
-  const place=a.rank<2?'Приоритет по месту':a.rank===2?'Сверить точку':a.rank===5?'Риски по месту или лоту':'Место не проверено';
+  const place=a.archiveAt?'Предыдущая сводка':a.rank<2?'Приоритет по месту':a.rank===2?'Сверить точку':a.rank===5?'Риски по месту или лоту':'Место не проверено';
   const estimate=a.market?'<p>По аналогам '+money(a.market)+' · предел покупки при 2× на дату сводки '+money(a.cap)+'</p>':'<p>Для оценки рынка и предела ставки нужно минимум три проверенных аналога.</p>';
   const title=esc(a.region)+' · '+esc(a.kind||'ВРИ не указан');
   return '<details class="lot" data-id="'+a.id+'" '+(expanded?'open':'')+'><summary><div><b class="title">'+title+'</b><small>'+link(cadURL(a.cad),a.cad)+(a.area?' · '+num(a.area/100)+' сот.':'')+'</small><small>'+place+location+'</small></div>'+
@@ -91,7 +94,8 @@ function card(a,expanded){
 function draw(){
   tabButtons();
   const q=$('q').value.trim().toLowerCase(),kind=$('kind').value, filter=filters[$('filter').value], order=$('order').value;
-  const items=rows.filter(a=>tabs[mode][1](a)&&(!filter||filter(a))&&(!kind||a.kind===kind)&&(!q||[a.cad,a.region,a.id,a.city,a.kind].join(' ').toLowerCase().includes(q)));
+  if(!tabs[mode])mode=0;
+  const items=(mode===6?archive:rows).filter(a=>tabs[mode][1](a)&&(!filter||filter(a))&&(!kind||a.kind===kind)&&(!q||[a.cad,a.region,a.id,a.city,a.kind].join(' ').toLowerCase().includes(q)));
   if(order!=='normal')items.sort((a,b)=>score(a,order)-score(b,order));
   const pages=Math.ceil(items.length/numberOfCards);
   page=Math.min(page,Math.max(0,pages-1));
@@ -115,7 +119,7 @@ $('list').onclick=e=>{
   btn.textContent=saved.has(id)?'★':'☆';tabButtons();if(mode===5)draw();
 };
 $('list').oninput=e=>{if(e.target.closest('.more'))compute(e.target.closest('.more'))};
-for(const id of ['q','filter','kind','order'])$(id).oninput=()=>{page=0;if(id==='q')mode=0;draw()};
+for(const id of ['q','filter','kind','order'])$(id).oninput=()=>{page=0;if(id==='q'&&mode!==6)mode=0;draw()};
 $('about').onclick=()=>{$('method').open=true};
 const historyKey='zemlemer-view';
 function restore(){

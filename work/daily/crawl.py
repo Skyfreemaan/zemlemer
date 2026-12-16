@@ -49,16 +49,16 @@ def fetch(i):
    with gate:
     if abort.is_set():return
     time.sleep(.95)
-   res=pool.s.get(base+('&page='+str(i) if i else ''),timeout=(13,30))
+   res=pool.s.get(base+('&page='+str(i) if i else ''),timeout=(18,55))
    res.raise_for_status()
    d=page(res.content.decode())
    if d['first']!=20*i+1:raise ValueError('Повтор страницы')
-   save(f,d);print(i+1,len(d['rows']),d['total'],flush=True);return d
+   save(f,d);return d
   except Exception as e:
-   if attempt==0 and isinstance(e,(requests.ConnectionError,requests.Timeout)):time.sleep(3);continue
+   if attempt==0 and (isinstance(e,(requests.ConnectionError,requests.Timeout)) or isinstance(e,requests.HTTPError) and e.response.status_code>=500):time.sleep(6);continue
    with gate:
     if not abort.is_set():
-     save(root/'error.info',dict(page=i+1,error=str(e)[:220]));print(i+1,str(e)[:160],flush=True);abort.set()
+     save(root/'error.info',dict(page=i+1,error='HTTP '+str(e.response.status_code) if isinstance(e,requests.HTTPError) else type(e).__name__));print(i+1,str(e)[:160],flush=True);abort.set()
    return
 def crawl():
  first=fetch(0)

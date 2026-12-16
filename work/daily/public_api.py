@@ -16,7 +16,13 @@ def download():
   f=root/('land%d.api'%i)
   if f.exists():meta=readmeta=json.loads(f.read_text())['meta']
   else:
-   r=s.get('https://torgiopen.ru/api/lots',params=dict(category='land',channel='bankruptcy',form='public_offer',pageSize=100,page=i),timeout=(12,35));r.raise_for_status()
+   for attempt in range(2):
+    try:
+     r=s.get('https://torgiopen.ru/api/lots',params=dict(category='land',channel='bankruptcy',form='public_offer',pageSize=100,page=i),timeout=(12,35));r.raise_for_status()
+     break
+    except (requests.ConnectionError,requests.Timeout):
+     if attempt:raise
+     time.sleep(5)
    data=r.json();meta=data['meta'];assert meta['page']==i
    items=[]
    for a in data['items']:
