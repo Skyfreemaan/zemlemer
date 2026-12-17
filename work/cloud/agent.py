@@ -87,6 +87,8 @@ def scan():
             return {k:v.result() for k,v in futures.items()}
     # Fetch each catalogue independently. Failure of an auxiliary does not erase the last snapshot.
     statuses=pool([('Probankrot','crawl.py',3650),('Торги.Открыто','public_api.py',700),('TenderGuru','sources.py',160)])
+    if (cache/'recovered.info').is_file():
+        note('Probankrot · повторно загружены страницы '+', '.join(map(str,read(cache/'recovered.info')['pages'])))
     from public_api import merge,lots
     info=merge(lots())
     missing=[]

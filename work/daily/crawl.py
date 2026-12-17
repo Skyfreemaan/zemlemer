@@ -39,12 +39,13 @@ from concurrent.futures import ThreadPoolExecutor
 import threading
 pool=threading.local()
 gate=threading.Lock()
-abort=threading.Event()
-def fetch(i):
+def fetch(i,abort,deferred=None):
  f=root/(str(i)+'.json')
  if f.exists() and time.time()-f.stat().st_mtime<20*3600:return json.loads(f.read_text())
  if not hasattr(pool,'s'):pool.s=requests.Session()
- for attempt in range(2):
+ # The first page is needed to size the queue. Other missing pages can wait.
+ delays=(6,20,45) if i==0 else (6,)
+ for attempt in range(len(delays)+1):
   try:
    with gate:
     if abort.is_set():return
@@ -55,16 +56,35 @@ def fetch(i):
    if d['first']!=20*i+1:raise ValueError('Повтор страницы')
    save(f,d);return d
   except Exception as e:
-   if attempt==0 and (isinstance(e,(requests.ConnectionError,requests.Timeout)) or isinstance(e,requests.HTTPError) and e.response.status_code>=500):time.sleep(6);continue
+   status=e.response.status_code if isinstance(e,requests.HTTPError) and e.response is not None else 0
+   transient=(isinstance(e,(requests.ConnectionError,requests.Timeout,requests.exceptions.ChunkedEncodingError))
+              and not isinstance(e,requests.exceptions.SSLError)) or status in (500,502,503,504)
+   reason='HTTP '+str(status) if status else type(e).__name__
+   if transient and attempt<len(delays):
+    if abort.wait(delays[attempt]):return
+    continue
    with gate:
     if not abort.is_set():
-     save(root/'error.info',dict(page=i+1,error='HTTP '+str(e.response.status_code) if isinstance(e,requests.HTTPError) else type(e).__name__));print(i+1,str(e)[:160],flush=True);abort.set()
+     if transient and deferred is not None and len(deferred)<6:
+      deferred.append(i)
+      return
+     save(root/'error.info',dict(page=i+1,error=reason))
+     abort.set()
    return
 def crawl():
- first=fetch(0)
- if not first:return
+ abort=threading.Event()
+ deferred=[]
+ first=fetch(0,abort)
+ if not first:return False
  with ThreadPoolExecutor(max_workers=3) as ex:
-  for result in ex.map(fetch,range(1,ceil(first['total']/20))):
-   if abort.is_set():return
+  for result in ex.map(lambda i:fetch(i,abort,deferred),range(1,ceil(first['total']/20))):
+   if abort.is_set():return False
+ # Never retry access denials, rate limits, certificate or parsing errors.
+ if deferred:
+  time.sleep(20)
+  for i in sorted(deferred):
+   if not fetch(i,abort):return False
+  save(root/'recovered.info',dict(pages=sorted(i+1 for i in deferred)))
  (root/'error.info').unlink(missing_ok=True)
-if __name__=='__main__':crawl()
+ return True
+if __name__=='__main__':sys.exit(0 if crawl() else 1)

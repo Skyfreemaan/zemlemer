@@ -1,5 +1,7 @@
 """Small deterministic tests. All ad records here are synthetic and never published as lots."""
 import sys,unittest,datetime as dt
+import tempfile,threading
+from unittest.mock import patch,Mock
 from pathlib import Path
 w=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(w/'publish'),str(w/'daily')]
@@ -18,6 +20,53 @@ def offers():
     head='url,type,date,checked,lat,lng,area,price,locality,landOnly,active,cad'
     body=[f'https://www.avito.ru/example/zemelnye_uchastki/example_{8800000+i},СНТ,{DAY},{DAY},55.00{i}0,65.0000,600,{price},СНТ Пример,1,1,00:00:0000000:{i}' for i,price in enumerate([290000,300000,310000],1)]
     return parse_csv('\n'.join([head]+body),AT.date())
+class CatalogueChecks(unittest.TestCase):
+    def run_catalogue(self,failures):
+        import crawl as c
+        from urllib.parse import urlparse,parse_qs
+        from collections import Counter
+        counts=Counter()
+        def respond(session,url,**kwargs):
+            i=int(parse_qs(urlparse(url).query).get('page',['0'])[0])
+            counts[i]+=1
+            if i==72 and failures:raise failures.pop(0)
+            return Mock(content=str(i).encode())
+        def parsed(index):
+            return dict(first=int(index)*20+1,total=1480,rows=[])
+        stop=threading.Event()
+        with tempfile.TemporaryDirectory() as tmp, patch.object(c,'root',Path(tmp)), \
+                patch.object(c.requests.Session,'get',respond), patch.object(c,'page',parsed), \
+                patch.object(c.time,'sleep'),patch.object(stop,'wait',return_value=False), \
+                patch.object(c,'threading',Mock(Event=lambda:stop)):
+            ok=c.crawl()
+            result={p.name:c.json.loads(p.read_text()) for p in Path(tmp).iterdir()}
+        return ok,counts,result
+    def test_deferred_page(self):
+        import requests
+        ok,counts,files=self.run_catalogue([requests.ReadTimeout()]*2)
+        self.assertTrue(ok)
+        self.assertEqual(counts[72],3)
+        self.assertEqual(sum(counts.values()),76)
+        self.assertEqual(files['recovered.info']['pages'],[73])
+        self.assertNotIn('error.info',files)
+        self.assertTrue(all(str(i)+'.json' in files for i in range(74)))
+    def test_exhausted(self):
+        import requests
+        ok,counts,files=self.run_catalogue([requests.ReadTimeout()]*4)
+        self.assertFalse(ok)
+        self.assertEqual(counts[72],4)
+        self.assertEqual(files['error.info'],dict(page=73,error='ReadTimeout'))
+        self.assertNotIn('72.json',files)
+    def test_stop_on_denial_or_invalid_page(self):
+        import requests
+        for error in (requests.HTTPError(response=Mock(status_code=429)),
+                      requests.HTTPError(response=Mock(status_code=403)),
+                      requests.exceptions.SSLError(),ValueError()):
+            ok,counts,files=self.run_catalogue([error])
+            self.assertFalse(ok)
+            self.assertEqual(counts[72],1)
+            self.assertIn('error.info',files)
+
 class Checks(unittest.TestCase):
     def test_api_category(self):
         from direct import is_land_sale
