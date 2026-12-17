@@ -20,18 +20,20 @@ def context(a):
  if n and (today.date()-dt.date.fromisoformat(n['date'])).days>30:gaps.append('Обновить сверку с НСПД')
  city=min(cities,key=lambda c:dist(point,c));km=dist(point,city)
  if km>50:flags.append('Вне радиуса 50 км')
- if n and approx.get('point'):
+ if official and approx.get('point'):
   delta=dist(point,('ref',*approx['point']))
   if delta>.1:
+   gaps.append('Проверить расхождение координат')
    detail.append('Точка агрегатора отличается от центра карты НСПД на %.1f км. Расчёт по НСПД.'%delta)
    a['note']=re.sub('Торги.Открыто · по координатам агрегатора .*? км\\. ','',a.get('note',''))
  if a.get('approx'):a['approx'].update(point=point,city=city[0],km=round(km,1))
  datafile=here/'landscape'/(cad.replace(':','_')+'.json')
  data=json.loads(datafile.read_text()) if datafile.exists() else {}
- if data.get('pt')!=point or (today.date()-dt.date.fromisoformat(data['at'])).days>14:data={}
+ if data.get('pt')!=point or (data.get('at') and (today.date()-dt.date.fromisoformat(data['at'])).days>14):data={}
  o=data.get('osm',{});b=data.get('esa',{})
  road=o.get('road');trees=b.get('trees');buildings=o.get('structures')
- if not o or not b:gaps.append('Слои карты неполные')
+ complete=bool(o and b and data.get('at') and not data.get('osmError') and not data.get('esaError'))
+ if not complete:gaps.append('Слои карты неполные')
  if o:
   if road is None or road>150:flags.append('Автодорога не отмечена в пределах 150 м')
   elif road>60:gaps.append('До дороги больше 60 м')
@@ -54,7 +56,7 @@ def context(a):
  if flags:rank=5;group='Отсев'
  elif not gaps:
   rank=0 if a.get('terms') and len(a.get('comps',[]))>=3 else 1;group='Приоритет'
- elif o and b and road is not None and road<=60 and buildings>=8 and trees<40 and a.get('area') and a.get('vri') and t(a.get('end')):rank=2;group='Сверить точку'
+ elif complete and road is not None and road<=60 and buildings>=8 and trees<40 and a.get('area') and a.get('vri') and t(a.get('end')):rank=2;group='Сверить точку'
  else:rank=3;group='Без проверки'
  if rank<2:detail.insert(0,'Близко к дороге и есть соседняя застройка. Подтвердите законный подъезд и спрос.')
  if o.get('track')!=None and road is None:detail.append('Ближайшая обозначенная колея или хозяйственная дорога в %s м.'%o['track'])

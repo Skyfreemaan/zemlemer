@@ -65,7 +65,8 @@ def validate():
     note('Кадастровые сведения — '+str(sum('registry' in a for a in rows))+
          '. Контуры НСПД — '+str(sum(bool(a.get('nspd',{}).get('boundary')) for a in rows))+
          '. Цены Авито для расчёта — '+str(sum('asking' in a for a in rows))+'.')
-    note(f"Районные ориентиры — {sum('deals' in a for a in rows)}. Сделки по кварталу — {sum('localDeals' in a for a in rows)}. Отбор — {len(data['shortlist'])}. Календарь — {data['alerts']['events']}.")
+    note(f"Районные ориентиры — {sum('deals' in a for a in rows)}. Сделки по кварталу — {sum(bool(a.get('localDeals') or a.get('rrDeals')) for a in rows)}. Отбор — {len(data['shortlist'])}. Календарь — {data['alerts']['events']}.")
+    if data.get('remote'):note('Облако НСПД · '+str(data['remote']))
     if data.get('unavailable'):note('Ограничения автоматической проверки — '+', '.join(data['unavailable'])+'.')
     if data.get('missing'):note('Недоступные площадки — '+', '.join(data['missing'])+'.')
 def task(label,file,limit,*args):
@@ -120,7 +121,7 @@ def scan():
     folder.mkdir(exist_ok=True)
     for cad,row in read(daily/'map-baseline.json').items():
         age=(dt.date.fromisoformat(day)-dt.date.fromisoformat(row['at'])).days
-        if 0<=age<7:(folder/(cad.replace(':','_')+'.json')).write_text(json.dumps(row))
+        if 0<=age<=14:(folder/(cad.replace(':','_')+'.json')).write_text(json.dumps(row))
     jobs=pool([('МЭТС','mets.py',240),('ЦДТ','cdt.py',300),('НСПД','verify.py',1650,'nspd'),
                ('Авито','verify.py',500,'avito'),('Этапы','verify.py',1300,'plan'),('Прямые продажи','direct.py',210)])
     jobs['Местность']=task('Местность','landscape.py',650)

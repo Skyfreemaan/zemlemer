@@ -83,3 +83,5 @@ footer{padding:15px 0 0;flex-wrap:wrap}
 .priceLine{gap:4px;padding-top:10px;font-size:15px}
 @media(max-width:800px){#picks{padding:15px}.subscriptions{font-size:13px}.pick{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 6px;position:relative}.pick .rank{display:none}.pick .spot{grid-column:1/-1;padding-right:32px}.pick .needs{grid-column:1/-1}.pick .openPick{position:absolute;top:15px;right:0}.pick b{font-size:15px}.pick small{font-size:12px}.panelHead{gap:7px}.history{padding:12px}}
 @media(max-width:405px){.pick{grid-template-columns:repeat(2,minmax(0,1fr))}.pick>div:nth-child(3){grid-column:1/-1}.pick>div:nth-child(3) small{display:inline;padding-left:9px}}
+
+#extraGeo:not(:empty){font-size:14px;color:#785326;margin:-10px 3px 20px}

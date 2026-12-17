@@ -125,3 +125,24 @@ def enrich(rows, today, path=None):
         row['rrDeals'] = output
         matched += 1
     return dict(meta, matched=matched)
+
+
+def fallback(rows, today):
+    """Fixed quarter, block, use and exact target size. No inference for other plots."""
+    import hashlib, json
+    raw=Path(__file__).with_name('quarter.json').read_bytes()
+    if hashlib.sha256(raw).hexdigest()!='d9addcf8faf138f2b8bd689e69ffe4709019d1fd29f154b1f0a6bc458a296ade':
+        raise ValueError('Invalid fixed aggregate checksum')
+    source=json.loads(raw)
+    meta=source['source']
+    if not dt.date.fromisoformat(meta['checked'])<=today<=dt.date(2027,9,30):
+        raise ValueError('Obsolete fixed quarter')
+    index={(block,kind,size):values for block,kind,size,values in source['aggregates']}
+    matched=0
+    for row in rows:
+        row.pop('rrDeals',None)
+        key=(row['cad'].rsplit(':',1)[0],row.get('kind'),row.get('area'))
+        if key in index:
+            row['rrDeals']=index[key].copy()
+            matched+=1
+    return dict(meta,cached=True,matched=matched)

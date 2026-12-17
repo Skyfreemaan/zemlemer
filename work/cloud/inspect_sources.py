@@ -36,5 +36,14 @@ except Exception as exc:print('Проверка прямых продаж неп
 
 import build
 sample=json.loads((work.parent/'index.html').read_text().split('type="application/json">')[1].split('</script>')[0])
+import remote_source
+from verify import cities
+try:
+    report={}
+    batch=remote_source.load({a['cad'] for a in sample['rows']},cities,report)
+    print('Итог Sourcecraft',report)
+    print('Проверка Sourcecraft · кадастровых номеров',len(batch),'· контуров',sum(x['boundary'] for x in batch.values()))
+except Exception as exc:print('Sourcecraft · нет данных на сегодня ·',type(exc).__name__)
 build.compare_sales(sample)
+print('Резервные данные', [key for key in ('localSource','rrSource','dealSource') if sample.get(key,{}).get('cached')])
 print('Районные ориентиры',sum('deals' in a for a in sample['rows']),'сделки по кварталу',sum('localDeals' in a for a in sample['rows']),'новая выгрузка Росреестра',sum('rrDeals' in a for a in sample['rows']))

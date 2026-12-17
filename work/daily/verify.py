@@ -59,8 +59,12 @@ def verify():
   if key=='nspd':
    from geo_source import get_parcel,error_code
    import remote_source
-   try:seen=remote_source.load({a['cad'] for a in info['active']},cities)
-   except Exception:seen={}
+   remote={}
+   try:seen=remote_source.load({a['cad'] for a in info['active']},cities,remote)
+   except Exception:
+    seen={}
+    remote={'day':day,'error':'UNAVAILABLE'}
+   save(directory/'remote.info',remote)
    # Persist all fresh results before trying the direct route, which may be offline.
    for row in info['active']:
     if row['cad'] in seen and re.fullmatch(r'[0-9a-f-]{1,36}',row['id']):

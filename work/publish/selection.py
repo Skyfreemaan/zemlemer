@@ -33,7 +33,7 @@ def shortlist(data):
         if reg.get('conflict') or reg.get('offset',0)>.1:continue
         geo = row.get('nspd') or {}
         if (geo.get('area') and abs(geo['area']/area-1)>.02) or (geo.get('kind') and geo['kind']!=row['kind']):continue
-        if any('расходится' in note or 'Обновить сверку' in note or 'повторная проверка' in note
+        if any('Расхождение координат' in note or 'Слои карты неполные' in note or 'расходится' in note or 'Обновить сверку' in note or 'повторная проверка' in note
                for note in row.get('warnings',[])):continue
         step = decision.get('later') or row.get('fit')
         if not step or len(step)!=2:continue

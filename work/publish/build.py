@@ -45,6 +45,7 @@ REASONS = {
     'Площадь по НСПД': 'Площадь расходится с данными НСПД',
     'Приём заявок': 'Приём заявок не подтверждён',
     'Проверить ограничения': 'Проверьте ограничения по лоту',
+    'Проверить расхождение': 'Расхождение координат более 100 м',
     'Проверить точку': 'Сверьте координаты с НСПД',
     'Рядом промзона': 'Проверьте близость промзоны, карьера, свалки или кладбища',
     'Слои карты': 'Слои карты неполные',
@@ -153,6 +154,8 @@ def build(out=OUT):
     sales=json.loads((cache/'direct.feed').read_text()) if (cache/'direct.feed').exists() else []
     offers={a['id']:a.get('offers',[]) for a in d['active']}
     evidence.enrich(data,items,sales,day,offers)
+    remote=cache/'nspd'/'remote.info'
+    if remote.is_file():data['remote']=json.loads(remote.read_text())
     compare_sales(data)
     retain_history(data)
     return render(data,out)
@@ -170,6 +173,9 @@ def compare_sales(data):
         except Exception as exc:
             for row in data['rows']:row.pop(field,None)
             print(name,'недоступен',type(exc).__name__,flush=True)
+            if name=='rosreestr':
+                try:data[key]=mod.fallback(data['rows'],dt.datetime.now(TYUMEN).date())
+                except (ValueError,OSError,AttributeError):pass
 
 
 def retain_history(data):

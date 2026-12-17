@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -66,6 +67,32 @@ class DistrictTests(unittest.TestCase):
         for text in ('пул 2023Q3–2024Q2', 'пул 2026Q3–2027Q2', 'пул 2026Q1–2026Q2', 'нет'):
             with self.assertRaises(ValueError):
                 market._period(text, TODAY)
+
+    def test_snapshot_and_cutoff(self):
+        source = dict(doi='10.5281/zenodo.24043728', version=VERSION,
+                      period='III кв. 2025 – II кв. 2026', checked=TODAY.isoformat(),
+                      pool='пул 2025Q3–2026Q2', sourceSha256=hashlib.sha256(BODY).hexdigest())
+        index = market._index(BODY, VERSION, 1)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'districts.json'
+            with patch.object(market, '_load', return_value=(source, index)):
+                self.assertEqual(market.refresh(TODAY, path)['cells'], 1)
+            saved = path.read_bytes()
+            with patch.object(market, 'CACHE', path), patch.object(market, '_load', side_effect=ValueError()):
+                rows = [dict(cad='01:07:0010203:123', kind='СНТ')]
+                fallback = market.enrich(rows, dt.date(2027, 6, 30))
+                self.assertEqual(rows[0]['deals']['median'], 21013)
+                self.assertTrue(fallback['cached'])
+                self.assertEqual(fallback['checked'], TODAY.isoformat())
+                for day in (dt.date(2027, 7, 1), TODAY - dt.timedelta(days=1)):
+                    with self.assertRaises(ValueError):
+                        market.enrich(rows, day)
+                with self.assertRaises(ValueError):
+                    market.refresh(TODAY, path)
+                self.assertEqual(saved, path.read_bytes())
+                path.write_bytes(saved.replace(b'21013', b'31013'))
+                with self.assertRaises(ValueError):
+                    market.enrich(rows, TODAY)
 
 
 if __name__ == '__main__':

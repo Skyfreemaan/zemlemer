@@ -66,6 +66,15 @@ class TestSales(unittest.TestCase):
             self.assertEqual(rr._latest(TODAY), b'zip')
             self.assertEqual(read.call_args.args[:2], (rr.HOST, rr.ROOT + folder + filename))
 
+    def test_offline_exact_only(self):
+        rows=[dict(cad='27:17:0315901:79',kind='СНТ',area=600),dict(cad='27:17:0315901:79',kind='СНТ',area=601)]
+        source=rr.fallback(rows,dt.date(2026,12,18))
+        self.assertTrue(source['cached'])
+        self.assertEqual(source['matched'],1)
+        self.assertEqual(rows[0]['rrDeals'],dict(n=1,block='27:17:0315901'))
+        self.assertNotIn('rrDeals',rows[1])
+        with self.assertRaises(ValueError):rr.fallback(rows,dt.date(2027,10,1))
+
     def test_dates(self):
         for day in (dt.date(2026, 9, 15), dt.date(2027, 12, 5)):
             with self.assertRaises(ValueError):

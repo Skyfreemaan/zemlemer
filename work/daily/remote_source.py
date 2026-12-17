@@ -47,7 +47,7 @@ def validate(payload, allowed, cities, today):
     return clean
 
 
-def load(allowed, cities):
+def load(allowed, cities, status=None):
     cfg=json.loads(CONFIG.read_text())
     if not cfg.get('provider'):return {}
     url=location(cfg)
@@ -55,4 +55,12 @@ def load(allowed, cities):
         if response.geturl()!=url:raise ValueError('unexpected redirect')
         raw=response.read(70001)
         if len(raw)>70000:raise ValueError('large batch')
-    return validate(json.loads(raw),allowed,cities,dt.datetime.now(ZONE).date().isoformat())
+    payload=json.loads(raw)
+    day=dt.datetime.now(ZONE).date().isoformat()
+    result=validate(payload,allowed,cities,day)
+    if status is not None:
+        error=payload.get('error')
+        code=error if type(error) is str and re.fullmatch('HTTP_[1-5][0-9]{2}|TIMEOUT|TLS|NETWORK|INVALID_RESPONSE|',error) else 'UNKNOWN'
+        status.update(day=day,attempted=int(payload['attempted']),error=code,found=len(result),
+                      contours=sum(1 for r in result.values() if r['boundary']))
+    return result

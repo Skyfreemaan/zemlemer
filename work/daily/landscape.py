@@ -3,6 +3,8 @@ import sys,math,time,json,struct,zlib,threading,os,re
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import requests
+import datetime as dt
+from overpass import Backup
 home=Path(__file__).resolve().parent
 cache=home.parent/'loc'/'tiles'
 cache.mkdir(exist_ok=True,parents=True)
@@ -21,12 +23,14 @@ def cached(key,url,byte_range=None,ttl=31*86400):
  path=cache/key
  with locks[hash(key)%len(locks)]:
   if path.exists() and time.time()-path.stat().st_mtime<ttl:return path.read_bytes()
+  if url.startswith('https://tiles.openfreemap.org/') and unavailable.is_set():raise ValueError('unavailable')
   if not hasattr(local,'http'):local.http=requests.Session()
   h={'User-Agent':'Zemlemer/1.0 land comparison'}
   if byte_range:h.update(Range='bytes=%s-%s'%byte_range)
   r=local.http.get(url,headers=h,timeout=(7,16),stream=True)
   with r:
    if byte_range and (r.status_code!=206 or not r.headers.get('Content-Range','').startswith('bytes %s-%s/'%byte_range)):raise ValueError('range')
+   if r.status_code in (403,429) and url.startswith('https://tiles.openfreemap.org/'):unavailable.set()
    r.raise_for_status()
    data=r.content
   if data:
@@ -126,26 +130,53 @@ def run():
  points={x['cad']:x['approx']['point'] for x in a if x.get('approx') and x['approx']['km']<=50}
  verified=json.loads((home/'nspd_checks.json').read_text())
  points.update({k:v['point'] for k,v in verified.items() if v.get('point') and k in {row['cad'] for row in a}})
+ confirmed=set()
  for row in a:
   file=root/'nspd'/(row['id']+'.out')
   if file.exists():
    geo=json.loads(file.read_text())
-   if geo.get('cad')==row['cad'] and geo.get('point') and geo.get('km',999)<=50:points[row['cad']]=geo['point']
+   if geo.get('cad')==row['cad'] and geo.get('point'):
+    points.pop(row['cad'],None)
+    if geo.get('km',999)<=50:
+     points[row['cad']]=geo['point']
+     confirmed.add(row['cad'])
  folder=home/'landscape';folder.mkdir(exist_ok=True)
+ day=dt.datetime.now(dt.timezone(dt.timedelta(hours=5))).date()
  def worker(row):
   cad,pt=row
   file=folder/(cad.replace(':','_')+'.json')
-  if file.exists():
-   old=json.loads(file.read_text())
-   if old['pt']==pt and time.time()-file.stat().st_mtime<7*86400 and 'osm' in old and 'esa' in old:return
-  out={'pt':pt,'at':time.strftime('%Y-%m-%d')}
+  old=json.loads(file.read_text()) if file.exists() else {}
+  try:age=(day-dt.date.fromisoformat(old.get('at',''))).days
+  except (TypeError,ValueError):age=999
+  if old.get('pt')!=pt or not 0<=age<=14:old={}
+  if old and age<7 and old.get('osm') and old.get('esa') and not old.get('osmError') and not old.get('esaError'):return
+  out={'pt':pt}
   for k,fn in [('osm',vectors),('esa',esa)]:
    try:out[k]=fn(*pt)
    except Exception as e:
     if k=='osm' and isinstance(e,requests.HTTPError) and e.response.status_code in (403,429):unavailable.set()
     out[k+'Error']=type(e).__name__
-  save(file,out)
-  print(cad,out.get('osm',{}).get('road'),out.get('osm',{}).get('structures'),out.get('esa',{}).get('trees'),out.get('osmError',''),out.get('esaError',''),flush=True)
- with ThreadPoolExecutor(max_workers=4) as ex:list(ex.map(worker,points.items()))
+  return cad,file,out,old
+ priority=sorted(points.items(),key=lambda x:(x[0] not in confirmed,x[0] not in verified))
+ backup=Backup(cache)
+ with ThreadPoolExecutor(max_workers=4) as ex:
+  for item in ex.map(worker,priority):
+   if not item:continue
+   cad,file,out,old=item
+   if 'osmError' in out:
+    try:
+     out['osm']=backup.lookup(*out['pt'])
+     out.pop('osmError')
+    except Exception:pass
+   if 'osmError' in out or 'esaError' in out:
+    # Preserve the original date and observations after a failed refresh.
+    if old:
+     out['at']=old['at']
+     for layer in ('osm','esa'):
+      if layer not in out and layer in old:out[layer]=old[layer]
+   else:
+    out['at']=day.isoformat()
+    if out['osm'].get('source')=='VK Maps Overpass':out['at']=min(out['at'],out['osm']['edition'])
+   save(file,out)
+   print(cad,out.get('osm',{}).get('road'),out.get('osm',{}).get('structures'),out.get('esa',{}).get('trees'),out.get('osmError',''),out.get('esaError',''),flush=True)
 if __name__=='__main__':run()
-

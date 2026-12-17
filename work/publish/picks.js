@@ -27,6 +27,13 @@ function picksPanel(){
   const ref=data.dealSource;
   if(ref&&/^10\.5281\/zenodo\.\d+$/.test(ref.doi))$('dealCredit').innerHTML='К. А. Мурашев, Yavanna, DigitalPM. Источник сведений — Росреестр. '+link('https://doi.org/'+ref.doi,ref.version+' · DOI '+ref.doi)+' · '+link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')+'. Цены пересчитаны в ₽ за сотку. Проверено '+dayLabel(ref.checked)+'.';
   const target=$('picks');
+  const log=data.remote;
+  const provider=log?.day?'Дополнительная проверка НСПД · '+esc(dayLabel(log.day))+
+     (log.error==='UNAVAILABLE'?' · нет свежего ответа от Sourcecraft.':
+        ' · запросов '+num(log.attempted)+' · контуров '+num(log.contours)+
+        (log.error?' · остановлена ('+esc(log.error.replace('_',' '))+').':'.')):'';
+  $('extraGeo').innerHTML=provider?provider+' '+link('https://sourcecraft.dev/skyfreemaan/zemlemer-nspd','Журнал'):'';
+
   const candidates=picks.map(p=>[p,rows.find(r=>r.id===p.id)]).filter(([p,r])=>r&&!expired(r)&&!stale());
   const ready=candidates.filter(([p,r])=>p.tier!=='watch'&&passed(r));
   const preview=candidates.filter(([p,r])=>p.tier==='watch'||!passed(r));
