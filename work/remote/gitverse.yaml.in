@@ -1,0 +1,28 @@
+name: NSPD
+on:
+  schedule:
+    - cron: "15 2 * * *"
+  push:
+    branches: [main]
+    paths: ["worker.py", ".gitverse/workflows/nspd.yaml"]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Inspect parcels and save public facts
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          python -m pip install --only-binary=:all: --disable-pip-version-check 'shapely==2.1.2' 'numpy==2.2.6'
+          timeout 810 python -I -B worker.py
+          git add -- nspd.json
+          if ! git diff --cached --quiet -- nspd.json; then
+            git -c user.name=Zemlemer -c user.email=agent@zemlemer.invalid commit --only -m "NSPD $(date -u +%F)" -- nspd.json
+            git push origin HEAD:refs/heads/main
+          fi

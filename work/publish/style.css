@@ -67,3 +67,19 @@ footer{padding:15px 0 0;flex-wrap:wrap}
 .goal small,.goal b{display:block}
 .goal b{font-size:20px}
 @media(max-width:680px){.goal{grid-template-columns:1fr}.goal div{display:flex;justify-content:space-between;align-items:center;gap:9px}.goal b{white-space:nowrap;font-size:16px}.verdict{padding:13px}.goal small{font-size:13px}#audit button{font-size:13px;padding:6px 9px}}
+#picks{margin:0 0 25px;background:white;border-radius:17px;border:1px solid var(--border);padding:22px 24px}
+.panelHead,.subscriptions,.priceLine{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.subscriptions,.muted,.subhelp,.history p{font-size:14px;color:var(--muted)}
+.muted{margin:5px 0 12px}
+#picks h3{margin:15px 0 2px;font-size:17px;color:var(--green)}
+.pick{display:grid;grid-template-columns:32px minmax(0,2fr) 1.15fr 1fr 1.2fr 32px;gap:6px 16px;align-items:center;border-top:1px solid var(--border);padding:16px 0}
+.pick small,.history small{display:block;font-size:13px}
+.pick .rank,.openPick{align-self:start;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;background:#e8f4ec;color:#155947;font-weight:650;text-decoration:none}
+.pick .needs{grid-column:2/-1;color:#805018}
+.pick b{font-size:18px}
+.subhelp{border-top:1px solid var(--border);padding-top:12px}
+.subhelp p,.history p{padding:7px 0 0}
+.history{background:#f6f8f6;padding:14px 18px;margin:12px 0;border-radius:12px}
+.priceLine{gap:4px;padding-top:10px;font-size:15px}
+@media(max-width:800px){#picks{padding:15px}.subscriptions{font-size:13px}.pick{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 6px;position:relative}.pick .rank{display:none}.pick .spot{grid-column:1/-1;padding-right:32px}.pick .needs{grid-column:1/-1}.pick .openPick{position:absolute;top:15px;right:0}.pick b{font-size:15px}.pick small{font-size:12px}.panelHead{gap:7px}.history{padding:12px}}
+@media(max-width:405px){.pick{grid-template-columns:repeat(2,minmax(0,1fr))}.pick>div:nth-child(3){grid-column:1/-1}.pick>div:nth-child(3) small{display:inline;padding-left:9px}}

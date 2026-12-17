@@ -56,6 +56,15 @@ def verify():
   block=directory/'error.info'
   if block.exists():continue
   seen={}
+  if key=='nspd':
+   from geo_source import get_parcel,error_code
+   import remote_source
+   try:seen=remote_source.load({a['cad'] for a in info['active']},cities)
+   except Exception:seen={}
+   # Persist all fresh results before trying the direct route, which may be offline.
+   for row in info['active']:
+    if row['cad'] in seen and re.fullmatch(r'[0-9a-f-]{1,36}',row['id']):
+     save(directory/(row['id']+'.out'),seen[row['cad']])
   if key=='avito':
    try:
     for ad in export_records():seen.setdefault((normal(ad['locality']),ad['type']),[]).append(ad)
@@ -75,16 +84,16 @@ def verify():
    if key=='plan' and a.get('apiid'):continue
    if key=='plan' and not a['vri'] and not (root/'nspd'/dest.name).exists():continue
    try:
-    if key=='nspd':url='https://nspd.gov.ru/api/geoportal/v2/search/geoportal?thematicSearchId=1&query='+quote(a['cad'])
-    if key=='plan':url=a['url']
-    res=s.get(url,timeout=(8,22));res.raise_for_status()
     if key=='nspd':
-     result=parseCad(res.json(),a['cad']);seen[a['cad']]=result
-    elif key=='plan':result=plan(res.content.decode())
+     result=parseCad(get_parcel(a['cad']),a['cad']);seen[a['cad']]=result
+    else:
+     res=s.get(a['url'],timeout=(8,22));res.raise_for_status()
+     result=plan(res.content.decode())
     save(dest,result)
     time.sleep(1.2)
    except Exception as e:
     why='HTTP '+str(e.response.status_code) if isinstance(e,requests.HTTPError) else ('истекло время ожидания' if isinstance(e,requests.Timeout) else type(e).__name__)
+    if key=='nspd':why=error_code(e)
     save(block,{'source':source,'why':why,'at':dt.datetime.now().isoformat(timespec='minutes')})
     print(source,why,flush=True);break
 if __name__=='__main__':verify()

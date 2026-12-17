@@ -5,13 +5,16 @@ import json
 import math
 from pathlib import Path
 import re
-import evidence
+import evidence, selection, sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 CACHE = ROOT / 'work/daily/cache'
 OUT = ROOT / 'outputs/github-pages'
-FILES = ('index.html', 'revision.json', '.nojekyll')
+sys.path[:0] = [str(ROOT/'work/cloud'), str(ROOT/'work/daily')]
+import alerts
+EXTRA = ('alerts.ics','alerts.xml','checks.json')
+FILES = ('index.html', 'revision.json', '.nojekyll') + EXTRA
 TYUMEN = dt.timezone(dt.timedelta(hours=5))
 REGIONS = set((HERE/'regions.txt').read_text().splitlines())
 CITIES = {s.split()[0].replace('_', ' ') for s in (ROOT/'work/src/cities.js').read_text().split(chr(96))[1].splitlines() if s.strip()}
@@ -150,7 +153,47 @@ def build(out=OUT):
     sales=json.loads((cache/'direct.feed').read_text()) if (cache/'direct.feed').exists() else []
     offers={a['id']:a.get('offers',[]) for a in d['active']}
     evidence.enrich(data,items,sales,day,offers)
+    compare_sales(data)
+    retain_history(data)
     return render(data,out)
+
+
+def compare_sales(data):
+    """Update each source independently. Do not copy stats from another lot or day."""
+    import importlib
+    for name,key,field in [('market_sources','dealSource','deals'),('local_sales','localSource','localDeals'),('rosreestr','rrSource','rrDeals')]:
+        data.pop(key,None)
+        for row in data['rows']:row.pop(field,None)
+        try:
+            mod=importlib.import_module(name)
+            data[key]=mod.enrich(data['rows'],dt.datetime.now(TYUMEN).date())
+        except Exception as exc:
+            for row in data['rows']:row.pop(field,None)
+            print(name,'недоступен',type(exc).__name__,flush=True)
+
+
+def retain_history(data):
+    """Reuse only dated, compatible aggregates when a provider is offline."""
+    old=json.loads((ROOT/'index.html').read_text().split('type="application/json">')[1].split('</script>')[0])
+    now=dt.datetime.fromtimestamp(data['ts'],TYUMEN).date()
+    for key,field in [('dealSource','deals'),('localSource','localDeals'),('rrSource','rrDeals')]:
+        if data.get(key) and not data[key].get('error'):continue
+        source=old.get(key) or {}
+        date=evidence.iso(source.get('checked'))
+        if not date or not 0<=(now-date).days<=30:continue
+        def match_key(row):
+            return row['cad'],row.get('kind'),row.get('area')
+        known={match_key(row):row[field] for row in old['rows'] if row.get(field)}
+        n=0
+        for row in data['rows']:
+            ident=match_key(row)
+            if ident in known:
+                row[field]=known[ident]
+                n+=1
+        if n:
+            data[key]=dict(source,cached=True)
+            data[key]['covered' if field=='localDeals' else 'matched']=n
+
 
 def render(data,out=OUT):
     # A prior result is binding only for the same cadastral number AND procedure.
@@ -176,10 +219,15 @@ def render(data,out=OUT):
     if not data['rows']:raise ValueError('Нет актуальных записей')
     def dumps(value):
         return json.dumps(value,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
+    if (out/'revision.json').exists() and json.loads((out/'revision.json').read_text())['ts']>data['ts']:
+        raise ValueError('Нельзя заменить более свежий выпуск')
+    data['shortlist']=selection.shortlist(data)
+    data['alerts']=alerts.generate(data,out)
+    (out/'checks.json').write_text(dumps(selection.queue(data))+'\n')
     rows=data.pop('rows')
     payload=dumps(data)[:-1]+',"rows":[\n'+',\n'.join(map(dumps,rows))+'\n]}'
     page=(HERE/'site.html').read_text()
-    for name in ('style.css','site.js'):
+    for name in ('style.css','site.js','picks.js'):
         page=page.replace('/*'+name+'*/',(HERE/name).read_text())
     page=page.replace('/*SNAPSHOT*/', payload)
     rev=hashlib.sha256(page.encode()).hexdigest()[:20]
@@ -188,6 +236,7 @@ def render(data,out=OUT):
     out.mkdir(exist_ok=True,parents=True)
     if (out/'revision.json').exists() and json.loads((out/'revision.json').read_text())['ts']>meta['ts']:
         raise ValueError('Нельзя заменить более свежий выпуск')
+    meta['files']={name:hashlib.sha256((out/name).read_bytes()).hexdigest() for name in EXTRA}
     for name,text in (('.nojekyll',''),('index.html',page),('revision.json',dumps(meta)+'\n')):
         temp=out/(name+'.tmp')
         temp.write_text(text)

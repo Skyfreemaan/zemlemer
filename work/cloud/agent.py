@@ -29,6 +29,10 @@ def snapshot(folder):
     data=json.loads(body.decode().split('type="application/json">',1)[1].split('</script>',1)[0])
     if not data['rows'] or meta['lots']!=len(data['rows']) or data['ts']!=meta['ts']:
         raise ValueError('Сводка повреждена')
+    if set(meta.get('files',{}))!=set(build.EXTRA):raise ValueError('Нет файлов подписки')
+    for name in build.EXTRA:
+        if hashlib.sha256((folder/name).read_bytes()).hexdigest()!=meta['files'][name]:
+            raise ValueError('Файл выпуска повреждён '+name)
     return data,meta
 def note(message):
     print(message,flush=True)
@@ -61,6 +65,7 @@ def validate():
     note('Кадастровые сведения — '+str(sum('registry' in a for a in rows))+
          '. Контуры НСПД — '+str(sum(bool(a.get('nspd',{}).get('boundary')) for a in rows))+
          '. Цены Авито для расчёта — '+str(sum('asking' in a for a in rows))+'.')
+    note(f"Районные ориентиры — {sum('deals' in a for a in rows)}. Сделки по кварталу — {sum('localDeals' in a for a in rows)}. Отбор — {len(data['shortlist'])}. Календарь — {data['alerts']['events']}.")
     if data.get('unavailable'):note('Ограничения автоматической проверки — '+', '.join(data['unavailable'])+'.')
     if data.get('missing'):note('Недоступные площадки — '+', '.join(data['missing'])+'.')
 def task(label,file,limit,*args):

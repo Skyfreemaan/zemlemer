@@ -163,6 +163,7 @@ def assess(row,at):
     end=bool(exp and exp<=at)
     if row.get('rank')==5 or row['state']=='Риск' or end or row['cad']=='72:19:0000000:455':
         return {'result':'skip','gaps':['ended' if end else 'risk']}
+    if row.get('registry',{}).get('offset',0)>.1:gaps.append('offset')
     if not (geo.get('boundary') and recent(geo.get('day'),7) and row.get('verified') and row.get('point')):
         gaps.append('border')
     if not (row.get('kind') and geo.get('kind')==row['kind'] and valid_num(row.get('area')) and

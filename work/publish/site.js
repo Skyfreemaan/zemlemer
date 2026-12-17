@@ -28,7 +28,7 @@ const assessment=a=>a.decision?.result||'unknown';
 const activeEvidence=a=>a.nspd?.boundary&&a.nspd.day;
 const passed=a=>['screened','review'].includes(assessment(a))&&!expired(a)&&now()-epoch(a.stamp)>=0&&now()-epoch(a.stamp)<=3600000;
 const labels={skip:'Пропустить',unknown:'Недостаточно данных',track:'Наблюдать',screened:'Проверить документы',review:'К рассмотрению'};
-const reasons={risk:'Есть признаки риска',ended:'Приём завершён',border:'Нужен контур НСПД',typeArea:'Сверить площадь и назначение',location:'Проверить окружение и подъезд',prices:'Нужно 3 аналога Авито',variance:'Слишком большой разброс цен',auction:'Обновить статус ЭТП',price:'Проверить подходящий этап',documents:'Сверить права, проезд, ЕФРСБ и задаток'};
+const reasons={offset:'Расхождение координат более 100 м',risk:'Есть признаки риска',ended:'Приём завершён',border:'Нужен контур НСПД',typeArea:'Сверить площадь и назначение',location:'Проверить окружение и подъезд',prices:'Нужно 3 аналога Авито',variance:'Слишком большой разброс цен',auction:'Обновить статус ЭТП',price:'Проверить подходящий этап',documents:'Сверить права, проезд, ЕФРСБ и задаток'};
 function verdict(a){
   const code=assessment(a);
   if(a.archiveAt)return 'Архив';
@@ -50,10 +50,10 @@ function evidencePanel(a){
   const ask=a.asking?'<p>Медиана цен предложений в пересчёте на площадь участка — '+money(a.asking.median)+'. При торге 15% — '+money(a.asking.exit)+'. Цены фактических сделок неизвестны.</p>':'';
   const scenario=passed(a)&&d.scenarios?'<p>Расчётный предел покупки с учётом расходов · '+[1.5,2,3].map((n,i)=>num(n)+'× '+money(d.scenarios[i])).join(' · ')+'</p>'+(d.later?'<p>Этап для цели 2× · '+esc(d.later[0])+' · '+money(d.later[1])+'. Уточните время начала на площадке.</p>':''):'';
   const elsewhere=a.otherSales?.length?'<p>Другие прямые продажи поблизости. В расчёт по Авито не входят.</p><div class="actions">'+a.otherSales.map(c=>link('https://torgiopen.ru/lot/'+c.id,money(c.price)+' за '+num(c.area/100)+' сот. · '+num(c.km)+' км')).join('')+'</div>':'';
-  return '<section class="verdict">'+title+(blockers.length?'<p>'+esc(blockers.join(' · '))+'</p>':'')+terms+'</section>'+geometry+cad+delta+comps+ask+scenario+elsewhere;
+  return '<section class="verdict">'+title+(blockers.length?'<p>'+esc(blockers.join(' · '))+'</p>':'')+terms+'</section>'+geometry+cad+delta+localEvidence(a)+comps+ask+scenario+elsewhere;
 }
 
-const filters={registry:a=>!!a.registry,geo:a=>!!(a.checked||a.nspd),contour:activeEvidence,priceData:a=>!!a.asking,selected:passed,track:a=>assessment(a)==="track"&&!expired(a),budget:a=>a.price>0&&a.price<=150000,accept:openAtCheck,known:checks,zero:a=>a.bids===0,cut:a=>a.change==='цена снизилась',fresh:a=>a.change==='новый',review:a=>assessment(a)==='review'&&passed(a)};
+const filters={sales:a=>!!(a.deals||a.localDeals||a.rrDeals),local:a=>!!(a.localDeals||a.rrDeals),registry:a=>!!a.registry,geo:a=>!!(a.checked||a.nspd),contour:activeEvidence,priceData:a=>!!a.asking,selected:passed,track:a=>assessment(a)==="track"&&!expired(a),budget:a=>a.price>0&&a.price<=150000,accept:openAtCheck,known:checks,zero:a=>a.bids===0,cut:a=>a.change==='цена снизилась',fresh:a=>a.change==='новый',review:a=>assessment(a)==='review'&&passed(a)};
 const score=(a,key)=>key==='end'?epoch(a.end):a[key]??Infinity;
 const numberOfCards=20;
 let mode=0,page=0;
@@ -68,7 +68,7 @@ function overview(){
   $('summary').textContent=(count(filters.review)?'Перед подачей заявки сверьте условия на ЭТП. ':'Полностью проверенных вариантов пока нет. ')+
     'По '+num(count(checks))+' из '+num(rows.length)+' лотов площадки показали число заявок.';
   $('coverage').textContent='Probankrot · '+(data.read?num(data.read)+' записей':'не проверен')+'. Торги.Открыто · '+(data.api?num(data.api)+' записей':'не проверено')+'. Выборки могут пересекаться. Сверено по номеру в НСПД вручную — '+count(a=>a.checked)+'. '+(data.unavailable?.length?'Автоматическая проверка неполная для следующих источников — '+data.unavailable.join(', ')+'. ':'')+'Счётчик заявок относится ко всему лоту на момент чтения и может запаздывать. Количество допущенных участников по нему определить нельзя.';
-  const audit=[['registry','Кадастровые сведения',count(a=>a.registry)],['geo','Точка НСПД',count(a=>a.checked||a.nspd)],['contour','Границы НСПД',count(activeEvidence)],['priceData','Сравнение с Авито',count(a=>a.asking)],['selected','Прошли расчёт 2×',count(passed)]];
+  const audit=[['sales','Цены сделок',count(filters.sales)],['local','В том же квартале',count(filters.local)],['registry','Кадастровые сведения',count(a=>a.registry)],['geo','Точка НСПД',count(a=>a.checked||a.nspd)],['contour','Границы НСПД',count(activeEvidence)],['priceData','Сравнение с Авито',count(a=>a.asking)],['selected','Прошли расчёт 2×',count(passed)]];
   $('audit').innerHTML=audit.map(([k,label,n])=>'<button data-check="'+k+'">'+label+' <b>'+num(n)+'</b></button>').join('');
   $('audit').onclick=e=>{const btn=e.target.closest('[data-check]');if(!btn)return;$('filter').value=btn.dataset.check;$('q').value='';$('kind').value='';mode=page=0;draw();$('heading').scrollIntoView()};
   const coverage=$('sourceStatus');
@@ -114,7 +114,9 @@ function sources(a){
     links+=link('https://yandex.ru/maps/?l=sat&ll='+lon+','+lat+'&z=17&pt='+lon+','+lat,'Спутниковый снимок')+
     link('https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=17/'+lat+'/'+lon,'Дороги и застройка');
   }
-  return '<div class="actions">'+links+link('https://www.avito.ru/rossiya/zemelnye_uchastki?q='+encodeURIComponent([a.region,a.registry?.locality||a.locality||a.city,a.kind].filter(Boolean).join(' ')),'Поиск на Авито')+'</div>';
+  const place=[a.region,a.registry?.locality||a.locality||a.city,a.kind].filter(Boolean).join(' ');
+  const nearby=['cian.ru','farpost.ru','realty.yandex.ru'].map((host,i)=>link('https://yandex.ru/search/?text='+encodeURIComponent('site:'+host+' купить земельный участок '+place),['Циан','FarPost','Яндекс Недвижимость'][i]+' · поиск')).join('');
+  return '<div class="actions">'+links+nearby+link('https://www.avito.ru/rossiya/zemelnye_uchastki?q='+encodeURIComponent([a.region,a.registry?.locality||a.locality||a.city,a.kind].filter(Boolean).join(' ')),'Поиск на Авито')+'</div>';
 }
 function card(a,expanded){
   const end=expired(a),star=saved.has(a.id);
@@ -202,5 +204,13 @@ async function sync(manual=false){
 $('refresh').onclick=()=>sync(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setInterval(()=>{if(!document.hidden)sync()},300000);
-overview();restore();
+/*picks.js*/
+overview();restore();picksPanel();openFromUrl();
+let priorScreened=count(passed),priorStale=stale();
+setInterval(()=>{
+  if(!document.hidden&&(count(passed)!==priorScreened||priorStale!==stale())){
+    priorScreened=count(passed);priorStale=stale();picksPanel();overview();draw();
+  }
+},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){picksPanel();overview()}});
 if(location.protocol==='https:'&&new URLSearchParams(location.search).get('v')!==rev)sync();

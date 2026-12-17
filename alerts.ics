@@ -1,0 +1,42 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Zemlemer//Land auctions//RU
+CALSCALE:GREGORIAN
+X-WR-CALNAME:Землемер · Этапы снижения цены
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-PUBLISHED-TTL:PT1H
+BEGIN:VEVENT
+UID:4968c7a4fe5b32a68f00ee77dee5386b@skyfreemaan.github.io
+DTSTAMP:20261217T094600Z
+SEQUENCE:29958346
+DTSTART:20270120T050000Z
+STATUS:TENTATIVE
+TRANSP:TRANSPARENT
+SUMMARY:Наблюдать · Хабаровск · 27:17:0315901:79 · 140
+  805 ₽
+URL:https://skyfreemaan.github.io/zemlemer/#lot-19e8077f-5a15-4374-9982-fd8
+ 4ac1f2d69
+DESCRIPTION:Только наблюдение. Выгода не подтв
+ ерждена.\nНачало этапа по графику — 20.01.202
+ 7 08:00 МСК. Цена этапа 140 805 ₽.\nДля цели 2× ну
+ жна продажа за 321 610 ₽. Это расчётная цель
+ .\nНа 17.12.2026 12:45 МСК площадка принимала зая
+ вки.\nТорги могут закончиться раньше. Про
+ верьте статус\, график и срок задатка на 
+ ЭТП.\nНСПД https://nspd.gov.ru/map?thematic=PKK&selectedCard=undefi
+ ned%2Cundefined%2C27%3A17%3A0315901%3A79\nhttps://skyfreemaan.github.io/ze
+ mlemer/#lot-19e8077f-5a15-4374-9982-fd84ac1f2d69
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P1D
+DESCRIPTION:Наблюдать · Хабаровск · 27:17:0315901:79 ·
+  140 805 ₽
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT2H
+DESCRIPTION:Наблюдать · Хабаровск · 27:17:0315901:79 ·
+  140 805 ₽
+END:VALARM
+END:VEVENT
+END:VCALENDAR

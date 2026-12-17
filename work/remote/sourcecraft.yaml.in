@@ -1,0 +1,27 @@
+on:
+  schedule:
+    - workflows: parcels
+      cron: "15 2 * * *"
+  push:
+    - workflows: parcels
+      filter:
+        branches: ["main"]
+        paths: ["worker.py", ".sourcecraft/ci.yaml"]
+
+workflows:
+  parcels:
+    tasks:
+      - name: verify
+        cubes:
+          - name: inspect-parcels
+            image: docker.io/library/python:3.12-bookworm
+            script:
+              - |
+                set -eu
+                python -m pip install --only-binary=:all: --disable-pip-version-check 'shapely==2.1.2' 'numpy==2.2.6'
+                timeout 810 python -I -B worker.py
+                git add -- nspd.json
+                if ! git diff --cached --quiet -- nspd.json; then
+                  git -c user.name=Zemlemer -c user.email=agent@zemlemer.invalid commit --only -m "NSPD $(date -u +%F)" -- nspd.json
+                  git push origin HEAD:refs/heads/main
+                fi

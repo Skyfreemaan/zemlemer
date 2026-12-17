@@ -4,6 +4,7 @@ from pathlib import Path
 work=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(work/'daily'),str(work/'publish')]
 from verify import parseCad
+from geo_source import get_parcel,error_code
 from crawl import s,base,page
 import evidence
 from ads import export_records
@@ -24,13 +25,16 @@ try:
     print('Проверка Торги.Открыто ·',cad,'·',entry.get('registry',{}).get('area'),'м²')
 except Exception as exc:print('Данные Торги.Открыто недоступны ·',type(exc).__name__)
 try:
-    r=requests.get('https://nspd.gov.ru/api/geoportal/v2/search/geoportal',params={'thematicSearchId':1,'query':cad},timeout=(6,15))
-    r.raise_for_status()
-    print('Контур НСПД ·',bool(parseCad(r.json(),cad).get('boundary')))
-except Exception as exc:print('Контур НСПД недоступен ·',type(exc).__name__)
+    print('Контур НСПД ·',bool(parseCad(get_parcel(cad),cad).get('boundary')))
+except Exception as exc:print('Контур НСПД недоступен ·',error_code(exc))
 try:print('Объявления Авито с разрешением на обработку ·',len(export_records()))
 except Exception:print('Подтверждённая лента Авито не подключена')
 try:
     direct.main()
     print('Прямая продажа · проверка выполнена')
 except Exception as exc:print('Проверка прямых продаж неполная ·',type(exc).__name__)
+
+import build
+sample=json.loads((work.parent/'index.html').read_text().split('type="application/json">')[1].split('</script>')[0])
+build.compare_sales(sample)
+print('Районные ориентиры',sum('deals' in a for a in sample['rows']),'сделки по кварталу',sum('localDeals' in a for a in sample['rows']),'новая выгрузка Росреестра',sum('rrDeals' in a for a in sample['rows']))

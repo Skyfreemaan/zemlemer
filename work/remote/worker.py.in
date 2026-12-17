@@ -1,0 +1,47 @@
+"""Check public parcel numbers. All application code is bundled locally."""
+import http.client
+import json
+from pathlib import Path
+import sys
+import tempfile
+
+BUNDLE = {
+@BUNDLE@
+}
+
+
+def queue():
+    conn = http.client.HTTPSConnection('skyfreemaan.github.io', timeout=20)
+    try:
+        conn.request('GET', '/zemlemer/checks.json', headers={'Accept': 'application/json'})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise RuntimeError('checks.json HTTP ' + str(response.status))
+        data = response.read(128001)
+        if len(data) > 128000:
+            raise ValueError('checks.json too large')
+        return json.loads(data)
+    finally:
+        conn.close()
+
+
+def main():
+    target = Path(__file__).resolve().parent / 'nspd.json'
+    if target.is_symlink():
+        raise ValueError('Unexpected symlink')
+    cads = queue()
+    with tempfile.TemporaryDirectory() as folder:
+        for name, body in BUNDLE.items():
+            path = Path(folder) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body, encoding='utf-8')
+        sys.path.insert(0, str(Path(folder) / 'work/daily'))
+        from geo_source import run_batch
+        result = run_batch(cads, target, limit=50)
+    print('НСПД · запросов', result['attempted'], '· найдено', len(result['items']),
+          '· контуров', sum(x['boundary'] for x in result['items'].values()),
+          '· статус', result['error'] or 'OK')
+
+
+if __name__ == '__main__':
+    main()
