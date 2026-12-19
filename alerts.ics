@@ -7,8 +7,8 @@ REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
 UID:4968c7a4fe5b32a68f00ee77dee5386b@skyfreemaan.github.io
-DTSTAMP:20261218T100400Z
-SEQUENCE:29959804
+DTSTAMP:20261219T094600Z
+SEQUENCE:29961226
 DTSTART:20270120T050000Z
 STATUS:TENTATIVE
 TRANSP:TRANSPARENT
@@ -19,7 +19,7 @@ DESCRIPTION:Только наблюдение. Выгода не подтв
  ерждена.\nНачало этапа по графику — 20.01.202
  7 08:00 МСК. Цена этапа 140 805 ₽.\nДля цели 2× ну
  жна продажа за 321 610 ₽. Это расчётная цель
- .\nНа 18.12.2026 12:48 МСК площадка принимала зая
+ .\nНа 19.12.2026 12:25 МСК площадка принимала зая
  вки.\nТорги могут закончиться раньше. Про
  верьте статус\, график и срок задатка на 
  ЭТП.\nНСПД https://nspd.gov.ru/map?thematic=PKK&selectedCard=undefi
