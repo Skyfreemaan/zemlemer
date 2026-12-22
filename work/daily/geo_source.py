@@ -28,7 +28,7 @@ def _read(host, path, context=None, limit=4_000_000):
     """Fixed HTTPS endpoints only. No redirects, retries or cookie handling."""
     conn = http.client.HTTPSConnection(host, timeout=12, context=context)
     try:
-        conn.request('GET', path, headers={'User-Agent': 'Zemlemer/1.0'})
+        conn.request('GET', path, headers={'User-Agent': 'Mozilla/5.0 (Zemlemer/1.1)', 'Accept': 'application/json, text/plain, */*', 'Referer': 'https://nspd.gov.ru/map/', 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Mode': 'cors'})
         response = conn.getresponse()
         if response.status != 200:
             raise HTTPError('https://' + host + path, response.status, 'HTTP', {}, None)
