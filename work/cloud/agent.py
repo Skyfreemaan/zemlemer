@@ -137,6 +137,12 @@ def scan():
         if not jobs[name]:(path/'error.info').write_text('{"why":"timeout"}')
     if not task('Отбор','report.py',145):raise ValueError('Не сформирован отчёт')
     d=read(cache/'result.data')
+    try:
+        from reef_cache import refresh as refresh_reef_cache
+        market_note=refresh_reef_cache(d['active'], repo/'lot'/'market-cache.json')
+        note('ReefAPI · '+json.dumps(market_note, ensure_ascii=False))
+    except Exception as exc:
+        note('ReefAPI · кэш не обновлён · '+type(exc).__name__)
     if not jobs['Прямые продажи'] or not (cache/'direct.feed').is_file():
         d['adapters'].append({'source':'прямые продажи','error':'нет полной выгрузки'})
     for label,local in [('ЦДТ','cdt'),('МЭТС','mets')]:
@@ -176,6 +182,9 @@ def scan():
         if a['changed']=='новый' and a['cad'] in seen and a['id'] not in old:a['changed']=''
     (cache/'result.data').write_text(json.dumps(d,ensure_ascii=False))
     build.build()
+    lot_src=repo/'lot'
+    if lot_src.is_dir():
+        shutil.copytree(lot_src,out/'lot',dirs_exist_ok=True)
     validate()
 
 if __name__=='__main__':
