@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Землемер • Проверка участка по ссылке</title>
+<meta name="description" content="Проверка земельного лота по ссылке на торги. Сроки и суммы, кадастровая карта, цены поблизости и отчёт PDF.">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f5f6ef">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://skyfreemaan.github.io https://zemlemer.soaringcompass3.chatgpt.site; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head><body>
+<header class="wrap"><a class="brand" href="../" aria-label="Землемер, на главную"><img src="icon.svg" width="36" height="36" alt="">Землемер</a>
+<nav><a href="https://skyfreemaan.github.io/zemlemer/" target="_blank" rel="noopener noreferrer">Каталог торгов ↗</a><a href="../#lotsAnchor">Калькулятор</a></nav>
+<a href="#rules" class="guide">Как это работает</a></header>
+<main class="wrap">
+<section class="top" id="top">
+ <div class="intro"><span class="over">Торги по банкротству</span><h1>Проверить участок<br>по ссылке</h1>
+ <p>Узнайте, когда цена войдёт в бюджет, какой нужен задаток и что может помешать перепродаже.</p></div>
+ <div class="map" aria-hidden="true">
+  <svg viewBox="0 0 416 216" fill="none">
+   <g stroke="#86ad92" stroke-width="1.2"><path d="M37 -16 142 246M-8 66 192 -14M55 -40 156 218M-12 139 133 81 173 174 31 230M140 -30 188 63M250 -20 274 30M200 -20 222 46M90 95 388 -20M315 -20 435 204M387 -20 427 65M310 13 436 -39M337 61 465 4M365 119 440 83M60 227 440 64M357 123 403 231M300 149 337 242M246 171 271 231M133 193 159 257M120 159 62 180M78 26 110 86M95 211 54 113M355 227 334 184 421 145"/></g>
+   <path d="M-30 47C71 126 36 210 172 217S258 81 452 79" stroke="#abd3c5" stroke-width="14" opacity=".8"/>
+   <path d="M-20 142 440 -42M140 183 431 59" stroke="#fff" stroke-width="7"/>
+   <path d="m151 81 105-42 45 93-112 47z" fill="#c6f18a" stroke="#0c5645" stroke-width="2.5"/>
+   <path d="m164 91 85-35 33 69-85 36z" stroke="#539b59" stroke-width="1.2" stroke-dasharray="4 4"/>
+   <g fill="#f3ffdf" stroke="#0c5645" stroke-width="2"><circle cx="151" cy="81" r="4.3"/><circle cx="256" cy="39" r="4.3"/><circle cx="301" cy="132" r="4.3"/><circle cx="189" cy="179" r="4.3"/></g>
+   <path d="M225 125c-8-10-25-24-25-40a25 25 0 0 1 50 0c0 16-17 30-25 40" fill="#0c5645"/><circle cx="225" cy="85" r="10" fill="#f6ffdc"/>
+   <g fill="#9abc99" stroke="#568068" transform="rotate(-22 100 120)"><rect x="67" y="126" width="20" height="23"/><rect x="98" y="38" width="32" height="28"/><rect x="23" y="36" width="31" height="16"/><rect x="132" y="22" width="12" height="16"/></g>
+  </svg>
+ </div>
+</section>
+<section class="query">
+ <form id="request" novalidate>
+ <label for="url">Ссылка на лот</label>
+ <div class="bar"><input id="url" type="url" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://www.probankrot.ru/node/…" aria-describedby="hint">
+ <button class="primary" type="submit" id="go">Получить отчёт <span>→</span></button></div>
+ <p class="note" id="hint">ПроБанкрот, Торги.Открыто, МЭТС и ЦДТ. Нужна карточка одного лота.</p>
+ <div class="samples"><span>Попробовать</span>
+ <button type="button" data-id="met/250836-1">Зарайск · 12 сот.</button>
+ <button type="button" data-id="cdt/393432">Хабаровск · 6 сот.</button>
+ <button type="button" data-id="pb/15930114">Участок в лесу</button>
+ </div>
+ <details class="config"><summary id="opts">Бюджет 150 000 ₽ · расходы 20 000 ₽ · цель 2×</summary>
+  <div class="params">
+   <label>Лимит покупки, ₽<input type="number" step="1" min="1" id="budget" value="150000" max="10000000000"></label>
+   <label>Все расходы, ₽<input type="number" step="1" min="0" id="extra" value="20000" max="10000000000"></label>
+   <label>Цена продажи к затратам<select id="factor"><option value="1.5">1,5×</option><option value="2" selected>2×</option><option value="3">3×</option></select></label>
+   <label>Торг при продаже, %<input type="number" step="1" min="0" id="bargain" value="15" max="70"></label>
+  </div>
+  <p class="note">Задаток показан отдельно. Расчёт предполагает, что победителю зачтут его в цену покупки. Проверьте это условие в договоре. Налоги введите в расходы самостоятельно.</p>
+ </details>
+ </form>
+ <div role="status" id="progress" hidden></div>
+ <div id="error" role="alert" hidden></div>
+</section>
+<noscript>Включите JavaScript для расчёта отчёта на этом устройстве.</noscript>
+<section id="report" hidden aria-labelledby="parcel" tabindex="-1"></section>
+<section class="how" id="rules">
+ <h2>Что проверяет Землемер</h2>
+ <div class="grid thirds">
+ <article><span class="over">01 &nbsp; Торги</span><h3>Срок и задаток</h3><p>Сопоставляем номер лота с площадкой и ищем первый этап в бюджете. Счётчик заявок относится только к моменту сверки.</p></article>
+ <article><span class="over">02 &nbsp; Земля</span><h3>Границы и подъезд</h3><p>Проверяем ответ НСПД по номеру. Точки из каталога, лесной покров и соседние дороги показываем отдельно. Наличие дороги не доказывает право проезда.</p></article>
+ <article><span class="over">03 &nbsp; Цены</span><h3>Сравнение с рынком</h3><p>Для оценки нужны три разных предложения на Авито. Когда лента недоступна, показываем статистику сделок и порог перепродажи без оценки текущей цены.</p></article>
+ </div>
+ <details><summary>Откуда данные и как читать вывод</summary>
+ <p>Агент проверяет доступность карточки и источников. При отказе показывает последний доступный снимок с датой. Даты в отчёте приведены по Москве. Время публикации основной сводки переведено из времени Тюмени. Объявления могут отличаться от сумм сделок. В публичной версии нет оплаченной ленты Авито. Цена объявления и целевая цена продажи имеют разный смысл.</p>
+ <p>Для отбора учитываются назначение земли, площадь 3–30 соток, город с населением более 200 тысяч в радиусе 50 км, близость дороги, строения и лес. Расстояния по прямой. Для сравнения нужны свободные участки того же назначения в той же местности, в радиусе 3 км, с площадью в пределах ±35% и датой до 90 дней. Исключаются повторы. Если разница в цене сотки более чем вдвое, оценка не формируется.</p>
+ <p>Отчёт не подтверждает право собственности и отсутствие обременений. Торги могут завершиться до выбранной даты. Перед задатком нужны документы на участок и проверка актуальной карточки торгов.</p>
+ </details>
+ <details><summary>Что происходит со ссылкой</summary>
+ <p>Для запроса используются только площадка и номер публичного лота. Параметры ссылки, бюджет и расходы в запрос не попадают. Сведения из отчёта не публикуются, расчёт и PDF создаются в браузере. Вход, почта, ЭП и оплата не нужны.</p>
+ </details>
+ <details><summary>Источники и лицензии</summary>
+ <p>ПроБанкрот, МЭТС, ЦДТ, <a href="https://torgiopen.ru/dannye">Торги.Открыто (torgiopen.ru)</a>, архив от 16.12.2026 и датированные карточки. <a href="https://nspd.gov.ru/">НСПД</a>. <a href="https://rosreestr.gov.ru/data-sets/">Росреестр</a> и <a href="https://github.com/g-turkin/rosreestr-deals">архив сделок</a>. К. А. Мурашев, Yavanna, DigitalPM. Источник сведений — Росреестр. <a href="https://doi.org/10.5281/zenodo.24043727">Данные</a> по району пересчитаны в ₽ за сотку, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+ <p>Окружение по данным © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, OpenMapTiles, OpenFreeMap, VK Maps, © ESA WorldCover 2021 v200, CC BY 4.0. Схема в шапке декоративная. <a href="licenses.txt">Лицензии программ и шрифта</a>.</p>
+ </details>
+</section></main>
+<footer class="wrap"><span>Землемер · Бесплатная проверка</span><a href="../#pilot">О будущем отчёте за 990 ₽</a></footer>
+</body></html>
