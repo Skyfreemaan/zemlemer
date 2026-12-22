@@ -52,11 +52,17 @@ def plan():
 def publish():
     snapshot(repo)
     out.mkdir(parents=True,exist_ok=True)
-    for name in build.FILES:shutil.copyfile(repo/name,out/name)
+    for name in build.FILES:
+        target=out/name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(repo/name,target)
+    lot_src=repo/'lot'
+    if lot_src.is_dir():shutil.copytree(lot_src,out/'lot',dirs_exist_ok=True)
     validate()
 def validate():
     data,meta=snapshot(out)
-    if {x.name for x in out.iterdir()}!=set(build.FILES) or any(x.is_symlink() for x in out.iterdir()):
+    allowed=set(build.FILES)|({'lot'} if (out/'lot').is_dir() else set())
+    if {x.name for x in out.iterdir()}!=allowed or any(x.is_symlink() for x in out.iterdir()):
         raise ValueError('Посторонние файлы')
     if meta['ts']<read(repo/'revision.json')['ts']:raise ValueError('Данные устарели')
     note('Сводка за '+meta['at']+' по Тюмени. Лотов — '+str(meta['lots'])+'. Версия '+meta['revision']+'.')
